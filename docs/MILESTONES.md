@@ -858,7 +858,7 @@ dropped, plus the gates that were not gates.**
   resolver.
 - The digest's demotion warning read a `demoted` key no writer ever produced,
   so it was unreachable in production and only ever fired on a hand-built test
-  dict. Derived now from `snapshots.is_demoted`; on the live DB it immediately
+  dict. Derived then from `snapshots.is_demoted` (removed 2026-11-29 with the rule); on the live DB it immediately
   printed two rows it had always been silent about.
 - The user-drawdown exclusion flag (Phase 5bis spec, EXAMPLE.md Step 8B) did
   not exist. Now a STORED column — the cap already moved once (-15 -> -25) and

@@ -206,23 +206,8 @@ async def _ranking_payload(db: InvestmentDB, snapshot_date: str | None) -> dict[
         "date": chosen,
         "available_dates": dates,
         "rows": rows,
-        # SENT, because the front cannot derive it. Benchmark-ness is a KIND
-        # held in Python (`seed_data.BENCHMARK_PORTFOLIOS`), not a column and
-        # deliberately not a flag — the flag on the snapshot means the DRAWDOWN
-        # breach, and CLAUDE.md's ranking rule is explicit that these are two
-        # separate rules with two separate mechanisms. A page that inferred one
-        # from the other would merge them again on the only screen where the
-        # difference is visible: a yardstick is ranked so it is seen, a breached
-        # portfolio is ranked so it is judged, and neither may be proposed.
-        #
-        # PLUS THE STACK'S CONTROL ARM, labelled and nothing more (owner,
-        # 2026-10-17). It is a yardstick on this table — the stack must beat it —
-        # but it stays out of `BENCHMARK_PORTFOLIOS`, which also governs the
-        # challenger search: the same display-only choice as the stack page's
-        # chart list (owner, 2026-08-19).
-        "benchmark_ids": [*sorted(BENCHMARK_PORTFOLIOS), TREND_BASELINE_PORTFOLIO_ID],
         # The portfolio the owner actually holds, so the page can set its row
-        # apart; sent for the same reason as the benchmarks — the id is Python's.
+        # apart; sent because the id is Python's, not a column.
         "stack_portfolio_id": STACK_PORTFOLIO_ID,
     }
 

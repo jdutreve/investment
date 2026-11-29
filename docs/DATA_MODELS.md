@@ -1147,7 +1147,7 @@ CREATE TABLE IF NOT EXISTS portfolio_weekly_snapshot (...);
 --                         --   UC8 cycle when a proposal gate is met
 -- trace STRING,           -- PER ROW, not one sentence copied across the batch:
 --                         --   it names what the rules did to THIS portfolio
---                         --   (Calmar demotion, drawdown breach) — EXAMPLE.md
+--                         --   (short record, drawdown breach) — EXAMPLE.md
 --                         --   Step 8B shows the shape
 -- excluded_from_candidacy BOOLEAN
 --   The user-drawdown breach of the "Ranking rule" below: the row KEEPS its
@@ -1160,9 +1160,7 @@ CREATE TABLE IF NOT EXISTS portfolio_weekly_snapshot (...);
 --   that depends on a mutable EXTERNAL knob: the binding cap already moved once
 --   (-15 -> -25, ADR-007) and DECISIONS.md keeps -30 on the table, while
 --   `digest.build_digest` re-renders any past Monday. A derived flag would
---   re-judge a July row under December's cap. The Calmar DEMOTION has no column
---   for the mirror reason: its only input, calmar_rolling, is on the row
---   already (snapshots.is_demoted).
+--   re-judge a July row under December's cap.
 --   NULL = not recorded (rows written before the column existed, 2026-08-02),
 --   which is distinct from 0 = measured and within the rule.
 
@@ -1295,10 +1293,12 @@ thousands of weekly rankings, so a ranking that can shuffle without a data
 change is not evidence. `snapshots._valuation_rows` additionally pins its input
 with `ORDER BY portfolio.id`, so rows tied on the whole key resolve stably too.
 
-Snapshots with `calmar_rolling < 1.0` are demoted to the bottom regardless of
-Sortino (Invariant#calmar-accumulation gate); the demoted rows are ranked among
-themselves by the same rule (`snapshots.is_demoted` — one predicate, used by
-the ranker that demotes and by the digest that reports it).
+A portfolio with less than 36 months of NAV on record (756 days, the window the
+indicators use) is ranked after every comparable one, whatever its figures;
+several are ordered among themselves by the same rule (`snapshots.is_comparable`,
+owner 2026-11-29). There is no Calmar floor in the ranking: until that day
+`calmar_rolling < 1.0` sent a row to the bottom, which the owner removed as too
+penalising. The bridge's proposal gate keeps its own (`proposal_calmar_min`).
 
 A `max_drawdown` breaching the binding drawdown rule keeps the row in the
 ranking but excludes the portfolio from the defender role and from proposal

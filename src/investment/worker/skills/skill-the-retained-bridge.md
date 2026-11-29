@@ -17,8 +17,9 @@ gaps mean, what would have to change for the order to change.
 Flag two things explicitly, because they are separate rules and conflating them
 misreads the table:
 
-- **Calmar demotion** — `calmar_rolling < 1.0` MOVES the row to the bottom
-  regardless of its Sortino.
+- **Short record** — a portfolio with less than 36 months of record is ranked
+  after every other one, whatever its figures: they cover a shorter period and
+  are not comparable yet. A low Calmar alone moves nothing.
 - **Drawdown-rule exclusion** — breaching the user drawdown rule leaves the row
   exactly where it is and only bars it from the defender role and from proposal
   candidacy.

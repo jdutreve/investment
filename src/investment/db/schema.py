@@ -564,9 +564,7 @@ CREATE TABLE IF NOT EXISTS portfolio_weekly_snapshot (
   -- the only ranking verdict that depends on a mutable EXTERNAL knob: the
   -- binding cap already moved once (-15 -> -25, ADR-007) and DECISIONS.md keeps
   -- -30 on the table. `build_digest` re-renders any past Monday, so a derived
-  -- flag would re-judge a July row under December's cap. The demotion flag has
-  -- no column for the mirror reason: its only input, `calmar_rolling`, is on
-  -- this row already (snapshots.is_demoted).
+  -- flag would re-judge a July row under December's cap.
   -- NULL = not recorded (rows written before the column existed), which is
   -- distinct from 0 = measured and within the rule.
   trace                   TEXT NOT NULL,

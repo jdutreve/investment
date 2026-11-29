@@ -97,6 +97,7 @@ PROPOSAL_EVENT = "ProposalEvent"
 MARKET_SIGNAL_EVENT = "MarketSignalDecisionEvent"
 EVALUATION_EVENT = "EvaluationEvent"
 SCENARIO_EVENT = "ScenarioEvent"
+INNOVATION_HANDLED_EVENT = "InnovationHandledEvent"
 INNOVATION_EVENT = "InnovationEvent"
 # A rule revision that named testable knobs, measured over the full 35y on the
 # spot (`mechanical/rule_revision.py`). Its own event type because it is a
@@ -467,12 +468,30 @@ class KnowledgeCommit:
     innovations: int = 0
 
 
+async def _committed_by_run(
+    db: InvestmentDB, event_type: str, run_id: str | None
+) -> dict[str, Any] | None:
+    """The payload of this run's event of that type, or None. The event is
+    appended in the SAME transaction as the rows it explains, so finding it
+    proves they are there: a resumed cycle skips them, exactly once."""
+    if run_id is None:
+        return None
+    rows = await db.query(
+        "SELECT payload FROM event_log WHERE type = :t AND source_uc = :uc AND source_id = :run",
+        t=event_type,
+        uc=SOURCE_UC,
+        run=run_id,
+    )
+    return cast(dict[str, Any], json.loads(str(rows[0]["payload"]))) if rows else None
+
+
 async def _commit_confrontations(
     db: InvestmentDB,
     post_result: PostPlannerResult,
     context_regime_type: str | None,
     active: set[str],
     today: date,
+    run_id: str | None,
 ) -> int:
     """source='evaluation' confrontations (docs/ARCHITECTURE.md confrontation
     rule). CONDITION GATE: only invariants ACTIVE now are confronted — a
@@ -488,6 +507,9 @@ async def _commit_confrontations(
     made the reader of a weight one of its writers. Reference
     knowledge is never confronted (docs/DATA_MODELS.md): its empty condition
     reads as "always active", so it is excluded by status, not by the gate."""
+    done = await _committed_by_run(db, CONFRONTATION_EVENT, run_id)
+    if done is not None:
+        return int(done["count"])
     confrontations = [c for c in post_result.confrontations if c.invariant_id in active]
     if not confrontations:
         return 0
@@ -513,7 +535,7 @@ async def _commit_confrontations(
         await db.append_event(
             type=CONFRONTATION_EVENT,
             source_uc=SOURCE_UC,
-            source_id=None,
+            source_id=run_id,
             payload={"source": "evaluation", "count": len(confrontations)},
             event_date=today,
         )
@@ -541,7 +563,9 @@ async def _commit_confrontations(
     return committed
 
 
-async def _commit_evaluations(db: InvestmentDB, post_result: PostPlannerResult, today: date) -> int:
+async def _commit_evaluations(
+    db: InvestmentDB, post_result: PostPlannerResult, today: date, run_id: str | None
+) -> int:
     """Persist each evaluation on the routing docs/DATA_MODELS.md "Persistence
     Routing" pins — `EventLog -> vertex (events[] filled) -> UPDATES` — and
     return how many were recorded.
@@ -552,6 +576,9 @@ async def _commit_evaluations(db: InvestmentDB, post_result: PostPlannerResult, 
     made, which moved it all the same (CLAUDE.md: "a Worker evaluation is a
     reading, not evidence"). The row keeps the verdict, the events, the
     reasoning and the strength the reader gave it; nothing else moves."""
+    done = await _committed_by_run(db, EVALUATION_EVENT, run_id)
+    if done is not None:
+        return len(done["evaluations"])
     if not post_result.evaluations:
         return 0
     # An unknown strategy_id is DROPPED, not written. It was harmless while this
@@ -572,7 +599,7 @@ async def _commit_evaluations(db: InvestmentDB, post_result: PostPlannerResult, 
         await tx.append_event(
             type=EVALUATION_EVENT,
             source_uc=SOURCE_UC,
-            source_id=None,
+            source_id=run_id,
             payload={
                 "evaluations": [
                     {"strategy_id": e.strategy_id, "verdict": e.verdict} for e in evaluations
@@ -600,7 +627,7 @@ async def _commit_evaluations(db: InvestmentDB, post_result: PostPlannerResult, 
 
 
 async def _commit_scenario_updates(
-    db: InvestmentDB, post_result: PostPlannerResult, today: date
+    db: InvestmentDB, post_result: PostPlannerResult, today: date, run_id: str | None
 ) -> int:
     """New scenario probabilities (docs/ARCHITECTURE.md scenario updates).
     Call 2 names updates as (strategy, bull|base|bear); the stored row is keyed
@@ -608,6 +635,9 @@ async def _commit_scenario_updates(
     COHERENCE GATE: a strategy's updates commit only if all THREE scenarios are
     present AND sum to 100 (the three-probabilities-sum-to-100 invariant) — a
     partial or incoherent update is skipped, not half-written."""
+    done = await _committed_by_run(db, SCENARIO_EVENT, run_id)
+    if done is not None:
+        return len(done["strategies"]) * len(_SCENARIO_KINDS)
     if not post_result.scenario_updates:
         return 0
     by_strategy: dict[str, dict[str, float]] = {}
@@ -633,7 +663,7 @@ async def _commit_scenario_updates(
         await db.append_event(
             type=SCENARIO_EVENT,
             source_uc=SOURCE_UC,
-            source_id=None,
+            source_id=run_id,
             payload={"strategies": sorted(eligible)},
             event_date=today,
         )
@@ -1307,26 +1337,56 @@ async def _commit_invariant_innovation(
     return invariant_id
 
 
+async def _handled_innovations(db: InvestmentDB, run_id: str | None) -> dict[int, int]:
+    """Position of each idea this run already handled -> what it committed."""
+    if run_id is None:
+        return {}
+    rows = await db.query(
+        "SELECT payload FROM event_log WHERE type = :t AND source_id = :run",
+        t=INNOVATION_HANDLED_EVENT,
+        run=run_id,
+    )
+    payloads = [json.loads(str(r["payload"])) for r in rows]
+    return {int(p["position"]): int(p["committed"]) for p in payloads}
+
+
 async def commit_innovations(
     db: InvestmentDB,
     post_result: PostPlannerResult,
     today: date,
     embedder: Embedder | None = None,
+    run_id: str | None = None,
 ) -> int:
     """Commit the innovations the analysis proposed (docs/TASKS.md Phase 6,
     "Innovations"): new_strategy / strategy_revision -> a proposed, disabled
     Strategy vertex that enters probation; new_invariant -> the shared dedup
     gate then a proposed Invariant vertex, matured over 35y (needs the embedder;
     without it new_invariants are recorded as pending InnovationEvents).
-    process / data -> InnovationEvent only (no V1 vertex type — I-27)."""
+    process / data -> InnovationEvent only (no V1 vertex type — I-27).
+
+    ONE JOURNAL ENTRY PER IDEA under `run_id`, so a resumed cycle skips the ideas
+    already handled instead of filing them, and counting their recurrence,
+    twice. It follows the idea's own transactions (one idea has several, with
+    NAV and replay work between them), so a process killed inside an idea
+    handles that one idea again."""
     committed = 0
+    handled = await _handled_innovations(db, run_id)
     # Loaded lazily and ONCE, then grown in flight by each creation: `None` is
     # "not read yet", which an empty corpus (a legitimate state on a fresh DB)
     # could not express while this was a pair of variables.
     corpus: InvariantCorpus | None = None
-    created_invariant = False
+    # An invariant created before a crash may not have been matured; the sweep is
+    # fingerprint-guarded, so asking again for a matured one costs nothing.
+    created_invariant = any(
+        n and post_result.innovations[position].type == "new_invariant"
+        for position, n in handled.items()
+    )
 
-    for innovation in post_result.innovations:
+    for position, innovation in enumerate(post_result.innovations):
+        if position in handled:
+            committed += handled[position]
+            continue
+        before = committed
         # FILED BEFORE IT IS JUDGED, and on every path including the one that
         # creates no vertex. Recurrence is the confidence measure the M8b runs
         # had and the system could not read (writeback/recurrence.py), and a
@@ -1360,6 +1420,15 @@ async def commit_innovations(
                     payload={"type": innovation.type, "title": innovation.title, "pending": True},
                     event_date=today,
                 )
+        if run_id is not None:
+            async with db.transaction():
+                await db.append_event(
+                    type=INNOVATION_HANDLED_EVENT,
+                    source_uc=SOURCE_UC,
+                    source_id=run_id,
+                    payload={"position": position, "committed": committed - before},
+                    event_date=today,
+                )
 
     # Mature the new invariant(s) over 35y (fingerprint-guarded: only the fresh
     # ones sweep). Run once, after all creates, and only if any were created.
@@ -1374,6 +1443,7 @@ async def commit_knowledge(
     regime_type: str | None,
     today: date | None = None,
     embedder: Embedder | None = None,
+    run_id: str | None = None,
 ) -> KnowledgeCommit:
     """Commit the guardrailed PostPlannerResult to the graph (docs/TASKS.md
     Phase 6). The guardrail already dropped every unknown id, every unevidenced
@@ -1381,15 +1451,19 @@ async def commit_knowledge(
     persistence: source='evaluation' confrontations (readings,
     condition-gated), the evaluation record (applied nowhere), the coherent
     scenario-probability updates (bull/base/bear -> scenario id), and the
-    innovations (dedup gate + 35y maturation)."""
+    innovations (dedup gate + 35y maturation).
+
+    With a `run_id`, what this run already committed is skipped."""
     today = today or date.today()
     active = await active_invariant_ids(
         db, [c.invariant_id for c in post_result.confrontations], regime_type
     )
-    confrontations = await _commit_confrontations(db, post_result, regime_type, active, today)
-    evaluations = await _commit_evaluations(db, post_result, today)
-    scenarios = await _commit_scenario_updates(db, post_result, today)
-    innovations = await commit_innovations(db, post_result, today, embedder=embedder)
+    confrontations = await _commit_confrontations(
+        db, post_result, regime_type, active, today, run_id
+    )
+    evaluations = await _commit_evaluations(db, post_result, today, run_id)
+    scenarios = await _commit_scenario_updates(db, post_result, today, run_id)
+    innovations = await commit_innovations(db, post_result, today, embedder=embedder, run_id=run_id)
     return KnowledgeCommit(
         confrontations=confrontations,
         evaluations_recorded=evaluations,

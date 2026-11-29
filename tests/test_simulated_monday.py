@@ -131,7 +131,6 @@ async def test_simulated_monday_runs_the_chain_and_emits_a_digest(db: Investment
             "evaluations": [],
             "scenario_updates": [],
             "confrontations": [],
-            "innovations": [],
             "regime_notes": "coherent",
         }
     )

@@ -66,6 +66,18 @@ export function weight(value: unknown): string {
   return isNum(value) ? String(Math.round(value)) : NA;
 }
 
+/**
+ * An allocation map on one line, largest first: "SPY 60 / GLD 40". One decimal
+ * where there is one: rounding to whole points would print 7.5 as 8.
+ */
+export function allocation(value: unknown): string {
+  if (typeof value !== "object" || value === null) return NA;
+  const held = Object.entries(value as Record<string, number>)
+    .filter(([, w]) => isNum(w) && w > 0)
+    .sort(([, a], [, b]) => b - a);
+  return held.map(([ticker, w]) => `${ticker} ${Math.round(w * 10) / 10}`).join(" / ") || NA;
+}
+
 export function date(value: unknown): string {
   return typeof value === "string" && value ? value.slice(0, 10) : NA;
 }

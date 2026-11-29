@@ -51,8 +51,9 @@ All `Portfolio` rows with `enabled=true` are ranked together. The current regime
 and global liquidity state are **context**, not filters. The defender
 (`defender=true`) is ranked alongside challengers, never excluded, never privileged.
 Primary sort: `sortino_rolling` DESC; tie-break (within 0.02): `calmar_rolling`
-DESC; final tie-break: `max_drawdown` (less negative wins). Portfolios with
-`calmar_rolling < 1.0` are demoted to the bottom. A portfolio whose
+DESC; final tie-break: `max_drawdown` (less negative wins). A record
+under 36 months is ranked after the others (owner, 2026-11-29; the Calmar floor
+of 1.0 was removed that day). A portfolio whose
 `max_drawdown` breaches the user rule (-15%) stays in the ranking but is
 excluded from the defender role and from proposal candidacy.
 

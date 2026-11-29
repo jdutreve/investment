@@ -48,7 +48,11 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from pydantic_ai import Agent, PromptedOutput
-from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
+from pydantic_ai.exceptions import (
+    ModelAPIError,
+    UnexpectedModelBehavior,
+    UsageLimitExceeded,
+)
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openrouter import OpenRouterProvider
 from pydantic_ai.run import AgentRunResult
@@ -83,7 +87,12 @@ WORKER_TIMEOUT_SECONDS = 300.0
 # the whole does not bound the parts, and a part that dribbles for thirteen
 # minutes eats the whole. The date keeps its 1800s; this bounds one call inside
 # it.
-WORKER_CALL_BUDGET_SECONDS = 300.0
+#
+# 600 SINCE 2026-11-29 (owner), with the tool-call limit below: it clocks the
+# WHOLE agent run, every tool turn included, and a complete run on this week's
+# context took 278s of the 300. Both attempts still fit in the date's 1800s.
+# `WORKER_TIMEOUT_SECONDS` stays at 300: it bounds one HTTP read, not the run.
+WORKER_CALL_BUDGET_SECONDS = 600.0
 
 # ...and re-ask immediately, HERE rather than at the date level. A truncated
 # stream is transient and the answer costs ~5 minutes; letting it bubble up
@@ -115,6 +124,26 @@ class WorkerCallExhausted(Exception):
     have time" — a transient fault like any other, routed to the ordinary retry
     path and gated by `RETRY_MIN_BUDGET_FRACTION` like any other."""
 
+
+# PROMPT CACHING, asked of OpenRouter on every Worker request. Each tool turn
+# sends the whole conversation again, and some providers reread that prefix at
+# the cache price only when asked. This one field marks the end of the
+# conversation, so each turn writes what is new and rereads the rest.
+#
+# SENT WHATEVER THE MODEL, since no source file may name one. Measured
+# 2026-11-29: a provider that needs it went from 2.26 $ to 0.83 $ on the same
+# context (no token reread, then 87%); one that caches on its own reread the
+# same tokens at the same price with and without it. Recheck it on a swap.
+#
+# THE WORKER ONLY, measured 2026-11-29 on the production calls, twice with the
+# field and twice without. The Planner's model caches on its own: the same price
+# per token sent either way, retries included. The curator gained nothing: 22k
+# tokens reread in all with the field, 35k without, and a higher bill in both
+# pairs (0.42 $ against 0.24 $ in all; the provider was not recorded, so the
+# field may not be why).
+# Their calls are mostly separate and share only their instructions, while the
+# field marks the END of a conversation. Measure again on a model swap.
+PROMPT_CACHE = {"cache_control": {"type": "ephemeral"}}
 
 # The agentic-loop budget. `OUTPUT_RETRIES`/`TRANSPORT_RETRIES` bound schema and
 # transport faults; NEITHER bounds the tool loop, so before this a Worker that
@@ -148,12 +177,15 @@ class WorkerCallExhausted(Exception):
 #
 # 20 SINCE 2026-11-18 (owner): the Worker is asked to research whatever bears
 # on the owner's capital, the system included, and a deeper look should not
-# cost a cycle. Still a hard cap, and still the thing that stops an unbounded
-# loop: 20 is
-# generous for the deliberation and nowhere near a runaway. Re-derive it if the
-# model changes again — it is a per-model number wearing a spec number's
-# clothes.
-WORKER_TOOL_CALLS_LIMIT = 20
+# cost a cycle.
+#
+# 50 SINCE 2026-11-29 (owner): the first chain on a new model, and the first on
+# the widened instructions, was cut at 20 (22 then 23 calls requested), then at
+# 30 (32 requested). Run to its end under a cap of 60, the same context took 39.
+# The logged queries were broad, not a loop. Still a hard cap,
+# and still the thing that stops an unbounded loop. Re-derive it if the model
+# changes again — it is a per-model number wearing a spec number's clothes.
+WORKER_TOOL_CALLS_LIMIT = 50
 WORKER_REQUEST_LIMIT = WORKER_TOOL_CALLS_LIMIT + OUTPUT_RETRIES + 2
 
 # The persona (summarised in docs/ARCHITECTURE.md "WORKER system prompt") is
@@ -522,6 +554,7 @@ def build_worker_agent(
         model_settings=OpenAIChatModelSettings(
             timeout=WORKER_TIMEOUT_SECONDS,
             openai_reasoning_effort=reasoning_effort,  # type: ignore[typeddict-item]
+            extra_body=PROMPT_CACHE,
         ),
     )
 
@@ -560,6 +593,7 @@ async def run_worker(
     *,
     printed: frozenset[str] = frozenset(),
     history: History | None = None,
+    on_answer: Callable[[WorkerResult], Awaitable[None]] | None = None,
 ) -> WorkerResult:
     """Run one UC8 cycle: hand the Worker its prepared context and let it call
     the tools until it produces a complete `WorkerResult`.
@@ -569,6 +603,9 @@ async def run_worker(
     exhaustion PydanticAI raises (the Phase-1bis "never a silent pass" rule);
     the Monday-chain abort + ErrorEvent wrapping is the chain assembler's job,
     not this function's.
+
+    `on_answer` receives the answer as soon as it lands, BEFORE the review turn:
+    the caller persists what was paid for, and a crash in the review keeps it.
 
     Bounded by `UsageLimits`: exceeding the budget raises `UsageLimitExceeded`,
     which surfaces exactly like a schema exhaustion — the chain aborts and alerts
@@ -585,6 +622,8 @@ async def run_worker(
         try:
             async with asyncio.timeout(WORKER_CALL_BUDGET_SECONDS):
                 result = await agent.run(context, usage_limits=limits)
+            if on_answer is not None:
+                await on_answer(result.output)
             return await _review(agent, result, printed, history)
         except (TimeoutError, json.JSONDecodeError) as exc:
             last = exc
@@ -680,7 +719,13 @@ async def _review(
                 message_history=result.all_messages(),
                 usage_limits=UsageLimits(request_limit=REWRITE_REQUEST_LIMIT, tool_calls_limit=0),
             )
-    except (TimeoutError, json.JSONDecodeError, UsageLimitExceeded, UnexpectedModelBehavior) as exc:
+    except (
+        TimeoutError,
+        json.JSONDecodeError,
+        ModelAPIError,
+        UsageLimitExceeded,
+        UnexpectedModelBehavior,
+    ) as exc:
         logger.warning("worker review failed (%s); keeping the first reading", type(exc).__name__)
         return output
     after = reviewed.output

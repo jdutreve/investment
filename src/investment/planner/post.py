@@ -3,8 +3,9 @@
 Writeback commits what it returns.
 
 Call 2 (LLM) turns the Worker's analysis, read against the PlannerContext, into
-a committable PostPlannerResult (evaluations, scenario_updates, confrontations,
-innovations, regime_notes). Then `apply_guardrail` — the deterministic part,
+committable knowledge (evaluations, scenario_updates, confrontations,
+regime_notes). The Worker's innovations join it exactly as the Worker wrote
+them (`ExtractedKnowledge` says why). Then `apply_guardrail` — the deterministic part,
 "where hallucinations die" (docs/TASKS.md) — cleans it:
 
 - an EvaluationDraft whose verdict is not 'neutral' but cites no event traceable
@@ -120,15 +121,28 @@ class Confrontation(BaseModel):
     note: str = ""
 
 
-class PostPlannerResult(BaseModel):
-    """Call 2's output (docs/ARCHITECTURE.md CALL 2). `regime_notes` also carries
-    the guardrail's flags after `apply_guardrail` runs."""
+class ExtractedKnowledge(BaseModel):
+    """What Call 2's model writes (docs/ARCHITECTURE.md CALL 2).
+
+    NO INNOVATIONS (owner, 2026-11-29). They are the Worker's, committed as it
+    wrote them (`PlannerPost.run`). When this model copied them out it rewrote
+    them: titles, specs, and that day the TYPE. A `new_invariant` whose figures
+    it could not check, because the Worker had read them in the database, came
+    out as a `data` idea without its condition, so nothing ever tested it while
+    the digest announced it. Their validity is Writeback's gate."""
 
     evaluations: list[EvaluationDraft] = Field(default_factory=list)
     scenario_updates: list[ScenarioAdjustment] = Field(default_factory=list)
     confrontations: list[Confrontation] = Field(default_factory=list)
-    innovations: list[ImprovementProposal] = Field(default_factory=list)
     regime_notes: str = ""
+
+
+class PostPlannerResult(ExtractedKnowledge):
+    """What Writeback commits: the extraction, guardrailed, and the Worker's own
+    innovations. `regime_notes` also carries the guardrail's flags after
+    `apply_guardrail` runs."""
+
+    innovations: list[ImprovementProposal] = Field(default_factory=list)
 
 
 # -- pure core: the guardrail ------------------------------------------------
@@ -274,7 +288,7 @@ def apply_guardrail(result: PostPlannerResult, context: PlannerContext) -> PostP
 EXTRACT_INSTRUCTIONS = """\
 You are the cognitive coach reviewing the expert's analysis. Extract the
 committable knowledge from the WORKER RESULT, read against the CONTEXT, as a
-PostPlannerResult:
+ExtractedKnowledge:
 
 - evaluations: per strategy, whether the evidence confirms/weakens/invalidates
   its thesis, or is neutral. Every non-neutral verdict MUST cite, in `events`,
@@ -285,7 +299,6 @@ PostPlannerResult:
 - confrontations: invariants the findings confirm or refute — only invariants
   present in the context, verdict exactly 'confirmed' or 'refuted', and AT MOST
   ONE entry per invariant (a second one is dropped).
-- innovations: new invariants/strategies the analysis proposes.
 - regime_notes: your framing, and any contradiction you see between the Worker's
   claims and the baseline data.
 
@@ -309,7 +322,7 @@ def build_extract_agent(
     *,
     reasoning_effort: str,
     base_url: str = "https://openrouter.ai/api/v1",
-) -> Agent[None, PostPlannerResult]:
+) -> Agent[None, ExtractedKnowledge]:
     provider = OpenRouterProvider(
         # Shared transport (investment/openrouter_client.py): the split
         # timeouts and the bounded keepalive live in ONE place, because a
@@ -324,7 +337,7 @@ def build_extract_agent(
     )
     return Agent(
         OpenAIChatModel(model_name, provider=provider),
-        output_type=PostPlannerResult,
+        output_type=ExtractedKnowledge,
         instructions=EXTRACT_INSTRUCTIONS,
         retries=OUTPUT_RETRIES,
         model_settings=OpenAIChatModelSettings(
@@ -354,4 +367,7 @@ class PlannerPost:
         """Extract, then guardrail. The returned result is always coherent with
         the context — Writeback commits it as-is."""
         extracted = await self.agent.run(_render(worker_result, context))
-        return apply_guardrail(extracted.output, context)
+        result = PostPlannerResult(
+            **dict(extracted.output), innovations=worker_result.innovations_proposed
+        )
+        return apply_guardrail(result, context)

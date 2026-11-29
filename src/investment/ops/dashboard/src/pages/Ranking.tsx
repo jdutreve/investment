@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { get, type RankingPayload, type Row } from "../api";
 import { ErrorState } from "../components/States";
-import { num, pct, signClass } from "../format";
+import { allocation, num, pct, signClass } from "../format";
 
 /*
  * THE STORED ORDER IS THE ORDER OF RECORD. The ranking job wrote `rank`
@@ -14,26 +14,24 @@ import { num, pct, signClass } from "../format";
  * be a second implementation of a subtle rule; sorting by a column is offered as
  * a VIEW, and the rank column always shows what the agent decided.
  *
- * THREE BADGES, THREE SEPARATE RULES, and the page must not merge them:
- *   benchmark — a yardstick, ranked so it is seen: the KIND
- *               (`seed_data.BENCHMARK_PORTFOLIOS`, refused by kind so it can
- *               never be proposed) plus the stack's control arm, which the API
- *               labels without widening that rule (`api._ranking_payload`)
- *   demoted   — calmar_rolling < 1.0, sent to the bottom
- *   excluded  — breaches the user drawdown rule: still ranked, barred from the
- *               defender role and from proposal candidacy
- * The last two both bar candidacy but by different mechanisms, and benchmark
- * carries no flag at all — the flag on the snapshot means the drawdown one.
+ * THE PORTFOLIO COLUMN SAYS WHAT EACH ROW HOLDS (owner, 2026-11-29): the
+ * allocation stored with the snapshot, so a past date shows what was held then.
+ * The benchmark badge is gone from it; the rule stands (the challenger search
+ * applies it), only the label went. A record under 36 months is ranked after
+ * the others (`snapshots.COMPARABLE_OBS`), which the note under the table says. The
+ * one badge left is `excluded`: the row breaches the user drawdown rule, so it
+ * is ranked but barred from the defender role and from proposal candidacy.
  *
- * THE RETURN COLUMN IS 3y, NOT 1y — owner correction, 2026-08-15: "the return's
+ * THE PERIOD-MATCHED RETURN IS 3y, NOT 1y — owner correction, 2026-08-15: "the return's
  * horizon must match the risk's". Sortino/Sharpe/Calmar/Max DD
  * are computed on the pinned 756-TRADING-DAY rolling window (CLAUDE.md
  * "Mechanical calculations"), which is exactly 3 calendar years (756 / 252).
  * Putting `return_1y` in the same row made `ms-stack` read as the worst
  * performer on the table — a single noisy year beside three-year risk figures
- * — when its 3y figure and its Sortino agree with each other. `return_1y`
- * stays muted, as the recency signal it actually is rather than a
- * period-matched ranking dimension — but sortable like every other column
+ * — when its 3y figure and its Sortino agree with each other. `return_1y`,
+ * `return_6m` and `return_3m` (the last two: owner, 2026-11-29) stay muted, as
+ * the recency signals they actually are rather than period-matched ranking
+ * dimensions — but sortable like every other column
  * (owner, 2026-08-18), because "muted" is a READING hint, not a permission.
  *
  * ONE ARRAY DRIVES BOTH THE HEADER ROW AND THE BODY ROW, deliberately, after
@@ -50,6 +48,8 @@ type SortKey =
   | "portfolio_id"
   | "return_3y"
   | "return_1y"
+  | "return_6m"
+  | "return_3m"
   | "cagr"
   | "sortino_rolling"
   | "sharpe_rolling"
@@ -64,31 +64,7 @@ interface Column {
   numeric?: boolean; // default true — right-aligned; Portfolio is the one exception
   muted?: boolean; // dims the header + cell — recency/secondary reading, not a permission
   signed?: boolean; // color the cell by sign (return/drawdown columns)
-  // `benchmarks` (`data.benchmark_ids`) is only read by the Portfolio column's
-  // badges — a parameter rather than a closure so `COLUMNS` stays a module-level
-  // constant instead of being rebuilt (and its render closures re-allocated) on
-  // every render.
-  render: (row: Row, benchmarks: string[]) => ReactNode;
-}
-
-function Badges({ row, benchmarks }: { row: Row; benchmarks: string[] }) {
-  const id = String(row.portfolio_id);
-  const calmar = row.calmar_rolling;
-  const demoted = typeof calmar === "number" && calmar < 1.0;
-  // NO DEFENDER BADGE (owner, 2026-10-17). The bridge's defender decides
-  // nothing since ADR-012/014 — the stack is what is held — and the badge read
-  // as a role it no longer has. The flag stays in the data: the replay reads it.
-  return (
-    <>
-      {benchmarks.includes(id) ? <span className="badge benchmark">benchmark</span> : null}
-      {demoted ? <span className="badge demoted">demoted</span> : null}
-      {row.excluded_from_candidacy ? (
-        <span className="badge excluded" title="breaches the user drawdown rule">
-          excluded
-        </span>
-      ) : null}
-    </>
-  );
+  render: (row: Row) => ReactNode;
 }
 
 const COLUMNS: Column[] = [
@@ -96,10 +72,15 @@ const COLUMNS: Column[] = [
     key: "portfolio_id",
     label: "Portfolio",
     numeric: false,
-    render: (row, benchmarks) => (
+    render: (row) => (
       <>
         <Link to={`/portfolio/${String(row.portfolio_id)}`}>{String(row.portfolio_id)}</Link>
-        <Badges row={row} benchmarks={benchmarks} />
+        {row.excluded_from_candidacy ? (
+          <span className="badge excluded" title="breaches the user drawdown rule">
+            excluded
+          </span>
+        ) : null}
+        <span className="cell-sub">{allocation(row.allocation)}</span>
       </>
     ),
   },
@@ -115,6 +96,20 @@ const COLUMNS: Column[] = [
     muted: true,
     title: "Recency only — a single noisy year, not the same period as the 3y/756-day columns",
     render: (row) => pct(row.return_1y),
+  },
+  {
+    key: "return_6m",
+    label: "6m return",
+    muted: true,
+    title: "Recency only — cumulative over 6 months, not annualized",
+    render: (row) => pct(row.return_6m),
+  },
+  {
+    key: "return_3m",
+    label: "3m return",
+    muted: true,
+    title: "Recency only — cumulative over 3 months, not annualized",
+    render: (row) => pct(row.return_3m),
   },
   {
     key: "cagr",
@@ -188,7 +183,7 @@ export function Ranking() {
           <h1>Ranking</h1>
           <p>
             All enabled portfolios ranked together.
-            Benchmarks are ranked so they are seen, and can never be proposed.
+            Under each name, what it held on this date, in percent.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -266,7 +261,7 @@ export function Ranking() {
                           .filter(Boolean)
                           .join(" ")}
                       >
-                        {c.render(row, data.benchmark_ids)}
+                        {c.render(row)}
                       </td>
                     ))}
                   </tr>
@@ -276,6 +271,8 @@ export function Ranking() {
             </div>
           </div>
           <div className="paper-note">
+            A portfolio with less than 36 months of record is ranked after the others: its
+            figures cover a shorter period, so they are not comparable yet.{" "}
             Volatility is annualized std(daily return) over the same pinned 756-day
             window as Sortino/Sharpe/Calmar; CAGR is SINCE INCEPTION, a different (and
             usually longer) window — the two are not measuring the same period, so

@@ -69,6 +69,7 @@ def _ranked(
         return_1y=None,
         return_3y=None,
         return_5y=None,
+        observations=756,
     )
     return RankedRow(
         row=row,

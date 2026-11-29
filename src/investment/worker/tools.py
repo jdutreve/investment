@@ -183,6 +183,13 @@ MARKET_PERIODS: dict[str, int] = {
 
 _WORD_RE = re.compile(r"[A-Za-z_]+")
 
+# The three forms SQLite accepts: `LIMIT n`, `LIMIT n OFFSET m`, `LIMIT m, n`.
+_TRAILING_LIMIT_RE = re.compile(
+    r"\bLIMIT\s+(?P<first>\d+)"
+    r"(?:\s+OFFSET\s+(?P<offset>\d+)|\s*,\s*(?P<comma_rows>\d+))?\s*$",
+    flags=re.IGNORECASE,
+)
+
 # `market_data.speed`/`acceleration` are ABSOLUTE differences in each series'
 # own unit (market/derivatives.py), which is right for the DB and wrong for the
 # only thing a reader does with two of them: compare. On a price series the unit
@@ -372,13 +379,23 @@ def _enforce_limit(text: str) -> str:
     A model-supplied LIMIT is honoured when it is SMALLER, replaced when it is
     larger or absent. `_enforce_limit` never trusts the number it reads: the
     cap protects the Worker's own context window, so "the model asked for
-    1000" is precisely the case that must not win."""
-    match = re.search(r"\bLIMIT\s+(\d+)\s*$", text, flags=re.IGNORECASE)
+    1000" is precisely the case that must not win.
+
+    PAGING IS KEPT: `LIMIT n OFFSET m` and SQLite's `LIMIT m, n` are how the
+    Worker reads past the cap, one page per call. Only a bare trailing `LIMIT n`
+    was recognised until 2026-11-29, so a page got a second LIMIT appended and
+    came back as a syntax error, three calls in one cycle."""
+    match = _TRAILING_LIMIT_RE.search(text)
     if match is None:
         return f"{text} LIMIT {DB_QUERY_MAX_ROWS}"
-    if int(match.group(1)) <= DB_QUERY_MAX_ROWS:
+    if match["comma_rows"] is not None:
+        rows, offset = int(match["comma_rows"]), match["first"]
+    else:
+        rows, offset = int(match["first"]), match["offset"]
+    if rows <= DB_QUERY_MAX_ROWS:
         return text
-    return f"{text[: match.start()].rstrip()} LIMIT {DB_QUERY_MAX_ROWS}"
+    page = f" OFFSET {offset}" if offset is not None else ""
+    return f"{text[: match.start()].rstrip()} LIMIT {DB_QUERY_MAX_ROWS}{page}"
 
 
 def visible_refusal[**P, T](tool: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
@@ -429,7 +446,9 @@ class WorkerTools:
         safe = validate_sql(stmt)
         logger.info("worker db_query: %s", safe)
         try:
-            return await self._db.query(safe)
+            # Cut HERE too: a trailing `--` or `/*` comments out the LIMIT that
+            # `validate_sql` appends, and the cap must hold whatever the SQL says.
+            return (await self._db.query(safe))[:DB_QUERY_MAX_ROWS]
         except sqlite3.OperationalError as exc:
             # `validate_sql` checks SHAPE (read-only, one statement, LIMIT); it
             # cannot check MEANING, so a query naming a column that does not
@@ -478,6 +497,9 @@ class WorkerTools:
                 "Query allowed_tickers via db_query to see what exists."
             )
 
+        # Logged like `db_query`: every accepted call spends the same
+        # `WORKER_TOOL_CALLS_LIMIT`, so one left out makes the budget unreadable.
+        logger.info("worker market_fetch: %s over %s", ", ".join(tickers), period)
         placeholders = ", ".join(f":t{i}" for i in range(len(tickers)))
         params: dict[str, Any] = {f"t{i}": t for i, t in enumerate(tickers)}
         params["days"] = MARKET_PERIODS[period]
@@ -499,6 +521,7 @@ class WorkerTools:
                 f"malformed portfolio id {portfolio_id!r} — "
                 "lowercase letters, digits and hyphens, max 50 characters"
             )
+        logger.info("worker portfolio_check: %s", portfolio_id)
         columns = ", ".join(PORTFOLIO_EXPOSED_FIELDS)
         rows = await self._db.query(
             f"SELECT {columns} FROM portfolio WHERE id = :pid", pid=portfolio_id

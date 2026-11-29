@@ -14,6 +14,7 @@ import json
 from datetime import date
 from typing import Any
 
+from investment.db.seed_data import SYSTEM_THRESHOLDS
 from investment.db.sqlite import InvestmentDB
 from investment.market.liquidity import liquidity_state
 from investment.market.regime import FRAMEWORK_ID
@@ -21,9 +22,10 @@ from investment.mechanical.gates import Caps, drawdown_ok, effective_caps
 
 GAP_FIELDS = ("sharpe_rolling", "sortino_rolling", "calmar_rolling", "max_drawdown")
 
-# CLAUDE.md "Ranking rule" / docs/DATA_MODELS.md: `calmar_rolling < 1.0` is
-# demoted below every eligible row (the Invariant#calmar-accumulation gate).
-DEMOTION_CALMAR_MIN = 1.0
+# A portfolio is COMPARABLE once its record fills the window every indicator is
+# computed over (36 months). Below that, a Sortino or a Calmar is a figure of
+# another period: on 2026-11-29 five sessions gave a Calmar of 5.5.
+COMPARABLE_OBS = int(SYSTEM_THRESHOLDS["rolling_window_days"])
 
 # -- pure core ---------------------------------------------------------
 
@@ -52,6 +54,8 @@ class ValuationRow:
     return_1y: float | None
     return_3y: float | None
     return_5y: float | None
+    # Days of NAV on record as of the ranking (`is_comparable`).
+    observations: int
     # The paper series' latest level. Read from `portfolio_nav` rather than from
     # the `portfolio` row, which carries the rolling INDICATORS but no level —
     # UC6 writes the ratios there, the NAV stays in its time series.
@@ -77,19 +81,10 @@ def _gap_to_defender(row: ValuationRow, defender: ValuationRow) -> dict[str, flo
     return {field: delta(getattr(row, field), getattr(defender, field)) for field in GAP_FIELDS}
 
 
-def is_demoted(calmar_rolling: float | None) -> bool:
-    """Whether a row is Calmar-DEMOTED to the bottom of the ranking.
-
-    Exported because the digest has to say so, and it must not restate the rule
-    to do it: `_ranking_block` used to read a `demoted` key off the snapshot row
-    — a key no writer here has ever produced (see `portfolio_weekly_snapshot`'s
-    columns), so the warning was unreachable in production and only ever fired
-    on hand-built test dicts. One predicate, two readers: the ranker that DOES
-    the demoting and the digest that reports it.
-
-    A missing Calmar is demoted, matching `rank_portfolios`' own `or 0.0`: an
-    unmeasured Calmar cannot clear an absolute floor."""
-    return (calmar_rolling or 0.0) < DEMOTION_CALMAR_MIN
+def is_comparable(observations: int) -> bool:
+    """Whether a record is long enough to be ranked against the others
+    (`COMPARABLE_OBS`)."""
+    return observations >= COMPARABLE_OBS
 
 
 def _indicator(value: float | None) -> float:
@@ -147,9 +142,15 @@ def rank_portfolios(
     """docs/DATA_MODELS.md 'Ranking rule': `sortino_rolling` DESC, Sortino ties
     GROUPED against the group leader (see `_order_by_rule`); within a group
     `calmar_rolling` DESC, then `max_drawdown` (less negative wins).
-    `calmar_rolling < 1.0` is demoted below every eligible row regardless of
-    Sortino (Invariant#calmar-accumulation gate) — the demoted rows are ranked
-    among themselves by the same rule.
+    A portfolio whose record is too short to compare (`is_comparable`) comes
+    after every comparable one, whatever its figures, until its record is long
+    enough; several are ordered among themselves by the same rule.
+
+    NO CALMAR FLOOR (owner, 2026-11-29: "too penalising"). Until then a Calmar
+    below 1.0 sent a row to the bottom: that day spy-USD, at 0.98 with the third
+    best Sortino, was ranked last, behind a portfolio five sessions old. Calmar
+    still breaks Sortino ties, and the bridge's proposal gate keeps its own
+    floor (`proposal_calmar_min`).
 
     `user_caps` (the `user_profile` row) turns on the second, INDEPENDENT rule
     of the same paragraph: a row breaching the binding drawdown cap "keeps the
@@ -164,12 +165,9 @@ def rank_portfolios(
     if defender is None:
         raise ValueError("rank_portfolios: no defender in rows")
 
-    def eligible(r: ValuationRow) -> bool:
-        return not is_demoted(r.calmar_rolling)
-
-    ordered = _order_by_rule([r for r in rows if eligible(r)], tiebreak_window) + _order_by_rule(
-        [r for r in rows if not eligible(r)], tiebreak_window
-    )
+    ordered = _order_by_rule(
+        [r for r in rows if is_comparable(r.observations)], tiebreak_window
+    ) + _order_by_rule([r for r in rows if not is_comparable(r.observations)], tiebreak_window)
 
     return [
         RankedRow(
@@ -307,6 +305,8 @@ async def _valuation_rows(db: InvestmentDB) -> list[ValuationRow]:
         "portfolio.max_drawdown, portfolio.volatility, portfolio.cagr, "
         "portfolio.return_3m, portfolio.return_6m, "
         "portfolio.return_1y, portfolio.return_3y, portfolio.return_5y, "
+        "(SELECT COUNT(*) FROM portfolio_nav "
+        " WHERE portfolio_nav.portfolio_id = portfolio.id) AS observations, "
         "(SELECT nav FROM portfolio_nav "
         " WHERE portfolio_nav.portfolio_id = portfolio.id "
         " ORDER BY ts DESC LIMIT 1) AS nav, "
@@ -338,6 +338,7 @@ async def _valuation_rows(db: InvestmentDB) -> list[ValuationRow]:
             return_1y=r["return_1y"],
             return_3y=r["return_3y"],
             return_5y=r["return_5y"],
+            observations=int(r["observations"]),
             nav=r["nav"],
         )
         for r in rows
@@ -348,14 +349,11 @@ def _row_trace(ranked: RankedRow, tiebreak_window: float, user_caps: dict[str, A
     """This ROW's trace — the mandatory `trace` (CLAUDE.md) written per row
     rather than one generic sentence copied across the batch.
 
-    docs/EXAMPLE.md Step 8B shows the shape a snapshot trace is expected to
-    carry: "Calmar-demoted; drawdown -18.2% breaches the -15% user rule →
-    excluded from defender role and proposal candidacy". A single shared string
-    recorded the RULE but never what the rule did to this portfolio, which is
-    the one thing a reader opening a past snapshot is looking for. The two
-    clauses are appended separately because they are separate rules with
-    separate consequences: demotion moves the row, the breach only restricts
-    what it is eligible for."""
+    A single shared string recorded the RULE but never what the rule did to this
+    portfolio, which is the one thing a reader opening a past snapshot is looking
+    for. The two clauses are appended separately because they are separate rules
+    with separate consequences: a short record moves the row, the breach only
+    restricts what it is eligible for."""
     row = ranked.row
     caps = binding_caps(row, user_caps)
     parts = [
@@ -363,9 +361,11 @@ def _row_trace(ranked: RankedRow, tiebreak_window: float, user_caps: dict[str, A
         f"{tiebreak_window} = calmar_rolling DESC, final tie-break = max_drawdown "
         "(docs/DATA_MODELS.md 'Ranking rule')."
     ]
-    if is_demoted(row.calmar_rolling):
-        calmar = "unmeasured" if row.calmar_rolling is None else f"{row.calmar_rolling:.2f}"
-        parts.append(f"Calmar-demoted: {calmar} below {DEMOTION_CALMAR_MIN}.")
+    if not is_comparable(row.observations):
+        parts.append(
+            f"Ranked after every comparable portfolio: {row.observations} days of record, "
+            f"{COMPARABLE_OBS} needed."
+        )
     # The two `is not None` are TYPE NARROWING, not logic: an excluded row
     # necessarily has both a cap and a measured drawdown (`breaches_drawdown_
     # rule` returns False without them).

@@ -36,7 +36,12 @@ Event-driven — no nightly cron (the Mac sleeps at night)
 Weekly (SUNDAY 08:00 when running — Monday until 2026-08-12, + DUE-ON-START at launch/wake — one
 sequential chain: each step starts only after the previous one succeeds;
 on failure the chain aborts, emits an ErrorEvent and sends a Telegram
-alert. Times in ../CLAUDE.md are indicative.)
+alert. A retry the same day resumes at the step that failed, under the same
+run id, and inside UC8 at the first answer not yet journalled. A step that
+calls a model stops after 3 failures in a run. When that step is UC8, the
+digest still goes out, with "Worker analysis missing" in place of the
+reading, and the chain stays due. A retry on a later day, or
+a chain the owner asks for, is a new run from the top. Times in ../CLAUDE.md are indicative.)
   UC1  Market Feed (CATCH-UP) → MarketData TS for all days since last
                               run + regime detector step (new prints) + NAV
                               catch-up + expiry sweep (also runs on-demand

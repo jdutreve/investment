@@ -40,6 +40,7 @@ import re
 from datetime import date
 from typing import Any
 
+from pydantic import TypeAdapter
 from pydantic_ai import Agent
 
 from investment.db.sqlite import InvestmentDB
@@ -48,7 +49,7 @@ from investment.mechanical.gates import Caps
 from investment.mechanical.market_signal import MA_WINDOWS, describe_rule
 from investment.mechanical.research_findings import describe_findings
 from investment.mechanical.rule_revision import describe_measured
-from investment.mechanical.worker_book import describe_book, record_book
+from investment.mechanical.worker_book import BOOK_EVENT, describe_book, record_book
 from investment.planner.context import PlannerContext, macro_tape_lines, standing_label
 from investment.planner.post import PlannerPost, PostPlannerResult
 from investment.planner.pre import PlannerPre
@@ -76,6 +77,12 @@ from investment.writeback.writeback import SOURCE_UC, KnowledgeCommit, commit_kn
 # invariants the morning's cycle had been given, and the answer had to be
 # rebuilt from a backup, minus the Call 1b selection, which no backup holds.
 PLANNER_CONTEXT_EVENT = "PlannerContextEvent"
+
+# The two other paid answers, whole, so a resumed cycle never buys one twice
+# (`load_saved_cycle`). The Worker's is journalled when it lands
+# (`reviewed: false`), then with its reading (`reviewed: true`).
+WORKER_ANSWER_EVENT = "WorkerAnswerEvent"
+PLANNER_POST_EVENT = "PlannerPostEvent"
 
 # THE CYCLE FINISHED — appended last, after `commit_knowledge` returned. It
 # exists because the weekly resume guard (`weekly.weekly_cycle_already_ran`)
@@ -591,6 +598,74 @@ def _market_context(context: PlannerContext) -> dict[str, Any]:
     }
 
 
+_CONTEXT_ADAPTER = TypeAdapter(PlannerContext)
+
+
+@dataclasses.dataclass(frozen=True)
+class SavedCycle:
+    """What a run's earlier attempts already paid for. Empty for a new run."""
+
+    context: PlannerContext | None = None
+    answer: WorkerResult | None = None
+    # The reading's answer event: set once the reading and its forecasts are
+    # journalled, which happens in that event's transaction.
+    reading_id: str | None = None
+    book_recorded: bool = False
+    post: PostPlannerResult | None = None
+
+
+async def load_saved_cycle(db: InvestmentDB, run_id: str) -> SavedCycle:
+    """Everything the attempts of `run_id` journalled."""
+
+    async def latest(event_type: str) -> tuple[str, dict[str, Any]] | None:
+        rows = await db.query(
+            "SELECT id, payload FROM event_log WHERE type = :t AND source_id = :run "
+            "ORDER BY id DESC LIMIT 1",
+            t=event_type,
+            run=run_id,
+        )
+        return (str(rows[0]["id"]), json.loads(str(rows[0]["payload"]))) if rows else None
+
+    context = await latest(PLANNER_CONTEXT_EVENT)
+    answer = await latest(WORKER_ANSWER_EVENT)
+    post = await latest(PLANNER_POST_EVENT)
+    reading_id = answer[0] if answer and answer[1]["reviewed"] else None
+    # A book journalled after the reading is this reading's, or a later one that
+    # must not be replaced by it.
+    book = reading_id and await db.query(
+        "SELECT 1 FROM event_log WHERE type = :t AND id > :reading LIMIT 1",
+        t=BOOK_EVENT,
+        reading=reading_id,
+    )
+    return SavedCycle(
+        context=_CONTEXT_ADAPTER.validate_python(json.loads(context[1]["context_json"]))
+        if context
+        else None,
+        answer=WorkerResult.model_validate_json(answer[1]["result_json"]) if answer else None,
+        reading_id=reading_id,
+        book_recorded=bool(book),
+        post=PostPlannerResult.model_validate_json(post[1]["result_json"]) if post else None,
+    )
+
+
+async def _journal_worker_answer(
+    db: InvestmentDB,
+    worker_result: WorkerResult,
+    *,
+    reviewed: bool,
+    run_id: str | None,
+    today: date | None,
+) -> None:
+    """Append the whole answer. Inside the caller's transaction."""
+    await db.append_event(
+        type=WORKER_ANSWER_EVENT,
+        source_uc=SOURCE_UC,
+        source_id=run_id,
+        payload={"reviewed": reviewed, "result_json": worker_result.model_dump_json()},
+        event_date=today,
+    )
+
+
 async def journal_planner_context(
     db: InvestmentDB,
     context: PlannerContext,
@@ -615,7 +690,10 @@ async def journal_planner_context(
     - Call 1a — the corpus queries and zooms the Planner chose to run.
     - Call 1b — what it SELECTED out of what it was OFFERED. Both sides, since
       an invariant missing from the context was either never fetched or fetched
-      and dropped, and only the candidate list tells the two apart."""
+      and dropped, and only the candidate list tells the two apart.
+
+    Plus `context_json`, the whole object: a retry after a Worker failure restarts
+    from it (`load_saved_cycle`) instead of paying the Planner again."""
     async with db.transaction():
         await db.append_event(
             type=PLANNER_CONTEXT_EVENT,
@@ -635,6 +713,10 @@ async def journal_planner_context(
                 "selected_passage_ids": [p.get("id") for p in context.passages],
                 "notes": context.notes,
                 "worker_context": worker_context,
+                # A string INSIDE the payload: a Calmar can be infinite, which
+                # strict JSON turns into null and Python's own JSON keeps. As a
+                # string it is kept without making the payload itself invalid.
+                "context_json": json.dumps(dataclasses.asdict(context)),
             },
             event_date=today,
         )
@@ -680,6 +762,9 @@ async def journal_worker_reading(
     market_signal = context.market_signal or {}
     made_on = today or date.today()
     async with db.transaction():
+        # WITH the reading and its forecasts: a resumed cycle that finds this
+        # answer knows all three are there, and writes none of them again.
+        await _journal_worker_answer(db, worker_result, reviewed=True, run_id=run_id, today=made_on)
         reading_event_id = await db.append_event(
             type=WORKER_READING_EVENT,
             source_uc=SOURCE_UC,
@@ -719,6 +804,7 @@ async def run_decision_cycle(
     today: date | None = None,
     run_id: str | None = None,
     context: PlannerContext | None = None,
+    resume: bool = False,
 ) -> UC8Result:
     """Run one UC8 cycle end to end: the three roles, the journalled context and
     reading, and the guardrailed knowledge commit. Returns everything the digest renders.
@@ -742,34 +828,72 @@ async def run_decision_cycle(
     budget the first attempt just proved too short (agentic_replay
     `_cycle_with_retry`). The parameter exists so the harness can re-run only
     what failed WITHOUT reimplementing the cycle, which Task 9.4 forbids.
-    Default `None` keeps the live weekly chain exactly as it was.
+
+    `resume` CONTINUES `run_id` WHERE IT STOPPED (owner, 2026-11-29): no paid
+    answer is bought twice and nothing is written twice. Each answer is
+    journalled whole when it lands, and what it leads to is skipped when the
+    journal shows it was written (`load_saved_cycle`, and `run_id` in
+    `commit_knowledge`). The weekly chain asks for it. The agentic replay does
+    not: there, an attempt is a measurement of its own.
 
     NOTHING IS DISPOSED HERE since ADR-012. The cycle runs the three roles,
     journals the reading and commits the guardrailed knowledge; there is no
     reallocation to gate, so no Proposal is minted and no book moves."""
-    context = context or await planner_pre.run(trigger)
-    worker_context = render_context_for_worker(context)
-    await journal_planner_context(
-        db, context, worker_context, trigger=trigger, run_id=run_id, today=today
-    )
-    worker_result = await run_worker(
+    saved = await load_saved_cycle(db, run_id) if resume and run_id else SavedCycle()
+    if saved.context is not None:
+        context = saved.context
+    else:
+        context = context or await planner_pre.run(trigger)
+        await journal_planner_context(
+            db,
+            context,
+            render_context_for_worker(context),
+            trigger=trigger,
+            run_id=run_id,
+            today=today,
+        )
+
+    async def keep_answer(answer: WorkerResult) -> None:
+        async with db.transaction():
+            await _journal_worker_answer(db, answer, reviewed=False, run_id=run_id, today=today)
+
+    # An answer saved before its review is used as it is, like the answer of a
+    # review that failed (`worker.agent._review`).
+    worker_result = saved.answer or await run_worker(
         worker_agent,
-        worker_context,
+        render_context_for_worker(context),
         printed=figures_in(context.owner_view),
         history=functools.partial(history_for, db, today or date.today()),
+        on_answer=keep_answer,
     )
-    await journal_worker_reading(
-        db, worker_result, context, trigger=trigger, run_id=run_id, today=today
-    )
+    if saved.reading_id is None:
+        await journal_worker_reading(
+            db, worker_result, context, trigger=trigger, run_id=run_id, today=today
+        )
     # ITS OWN BOOK (ADR-016): recorded the moment it is given, before anything
     # else can fail; held from the next session, measured with the others.
-    if worker_result.my_book is not None:
+    if worker_result.my_book is not None and not saved.book_recorded:
         await record_book(db, worker_result.my_book, today or date.today())
-    post_result = await planner_post.run(worker_result, context)
+    post_result = saved.post
+    if post_result is None:
+        post_result = await planner_post.run(worker_result, context)
+        async with db.transaction():
+            await db.append_event(
+                type=PLANNER_POST_EVENT,
+                source_uc=SOURCE_UC,
+                source_id=run_id,
+                payload={"result_json": post_result.model_dump_json()},
+                event_date=today,
+            )
 
     regime_type = context.regime.get("regime_type_id")
     knowledge = await commit_knowledge(
-        db, post_result, regime_type, today=today, embedder=planner_pre.embedder
+        db,
+        post_result,
+        regime_type,
+        today=today,
+        embedder=planner_pre.embedder,
+        run_id=run_id if resume else None,
     )
 
     # LAST, and only on the success of everything above — this is what the

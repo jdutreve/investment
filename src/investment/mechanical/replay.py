@@ -86,9 +86,9 @@ SCENARIO_PRIORITY = ("bear", "bull", SCENARIO_BASE)
 # switched on it — numbers that pass `min_periods=2` arithmetic but carry no
 # evidential weight. One trading year is the smallest window in the pinned
 # indicator family (RETURN_WINDOWS_DAYS' return_1y), reused rather than
-# invented. A CANDIDACY rule, not a ranking rule: every enabled portfolio
-# stays ranked together (CLAUDE.md "Ranking rule"), exactly like the user
-# drawdown rule keeps a breaching row ranked but not proposable. NOT in the
+# invented. A CANDIDACY rule, separate from the ranking's own one: a record
+# shorter than 36 months is ranked after the others
+# (`snapshots.COMPARABLE_OBS`). NOT in the
 # Task 9.2 grid: a maturity guard, not a performance dial (same reasoning as
 # `proposal_min_allocation_change_pts`).
 MIN_CANDIDACY_OBS = 252
@@ -744,9 +744,17 @@ def _valuation_rows_asof(
                 return_1y=None,
                 return_3y=None,
                 return_5y=None,
+                observations=_observations_asof(frame, t),
             )
         )
     return rows
+
+
+def _observations_asof(frame: pd.DataFrame | None, t: pd.Timestamp) -> int:
+    """Days of NAV on record at t: what makes a portfolio comparable in the
+    ranking (`snapshots.is_comparable`) and allowed to challenge
+    (`MIN_CANDIDACY_OBS`)."""
+    return 0 if frame is None else int(frame.index.searchsorted(t, side="right"))
 
 
 def _row_asof(frame: pd.DataFrame, t: pd.Timestamp) -> "pd.Series[Any] | None":
@@ -843,7 +851,7 @@ def run_replay(
         mature = {
             pid
             for pid, frame in inputs.panel.items()
-            if int(frame.index.searchsorted(t, side="right")) >= MIN_CANDIDACY_OBS
+            if _observations_asof(frame, t) >= MIN_CANDIDACY_OBS
         }
 
         # -- A: switch (UC8-A) --

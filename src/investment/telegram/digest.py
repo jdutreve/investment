@@ -14,6 +14,7 @@ import json
 from datetime import date, timedelta
 from typing import Any, TypedDict
 
+from investment.chain import ERROR_EVENT
 from investment.db.seed_data import OWNER_FUNDS
 from investment.db.sqlite import InvestmentDB
 from investment.market.liquidity import (
@@ -51,7 +52,6 @@ from investment.mechanical.market_signal import (
     load_series,
 )
 from investment.mechanical.metals import Cycle, Metals, load_metals
-from investment.mechanical.snapshots import is_demoted
 from investment.mechanical.worker_book import PORTFOLIO_ID as WORKER_BOOK_ID
 from investment.mechanical.worker_book import book_context
 from investment.planner.worker_history import WORKER_READING_EVENT
@@ -170,17 +170,11 @@ def _regime_header(regime: dict[str, Any], liquidity: dict[str, Any]) -> list[st
 
 
 def _ranking_block(ranking: list[dict[str, Any]]) -> list[str]:
-    """The ranked table, with the two markers of CLAUDE.md's "Ranking rule" —
-    which are SEPARATE rules and must not be conflated into one warning:
-    `calmar_rolling < 1.0` MOVES the row to the bottom, while a drawdown breach
-    leaves it exactly where it is and only restricts what it is eligible for.
-
-    They are also sourced differently, and deliberately: demotion is derived
-    here through the ranker's own predicate (`snapshots.is_demoted`) because its
-    input is on the row, while the exclusion is READ from the column the ranking
-    job stamped — it was judged against the cap in force on that date, and
-    re-deriving it would re-judge a past snapshot under today's cap
-    (db/schema.py)."""
+    """The ranked table, and the one marker of CLAUDE.md's "Ranking rule": a
+    drawdown breach leaves the row exactly where it is and restricts what it is
+    eligible for. It is READ from the column the ranking job stamped: it was
+    judged against the cap in force on that date, and re-deriving it would
+    re-judge a past snapshot under today's cap (db/schema.py)."""
     # THE NAV CARRIES A WARNING IN THE HEADER, not per row, and it is not
     # decoration: every series is base 100 at its OWN inception, and those differ
     # by years (permanent-balanced 1986, ms-slowdown-book 1993). Printed in a
@@ -192,6 +186,7 @@ def _ranking_block(ranking: list[dict[str, Any]]) -> list[str]:
         "🏆 Portfolio ranking (Sortino USD, rolling 36M — return and Sharpe on every row):",
         "   (NAV = base 100 at each portfolio's own inception — compare a row to "
         "itself over time, never to another row)",
+        "   (a record under 36 months is ranked after the others: not comparable yet)",
     ]
     for row in ranking:
         star = " ★ (defender)" if row.get("defender") else ""
@@ -205,8 +200,6 @@ def _ranking_block(ranking: list[dict[str, Any]]) -> list[str]:
             else f"   {row.get('rank')}. {row.get('portfolio_id')}{star}: "
             "no 36-month record yet, not comparable on these indicators"
         )
-        if isinstance(calmar, int | float) and is_demoted(calmar):
-            line += f" ⚠️ (demoted: Calmar {calmar:.1f} below 1.0)"
         # NULL on rows written before the column existed reads as "not
         # recorded" and prints nothing — distinct from 0, "measured, compliant".
         if row.get("excluded_from_candidacy"):
@@ -1252,18 +1245,47 @@ async def _regime_leaning(db: InvestmentDB) -> dict[str, Any]:
     }
 
 
+WORKER_ANALYSIS_MISSING = (
+    "Worker analysis missing: its cycle failed and gave no reading. "
+    "The market-signal decision does not depend on it."
+)
+
+
 async def _latest_worker_reading(db: InvestmentDB) -> dict[str, Any] | None:
-    """The latest journalled Worker reading (`worker_history.WORKER_READING_EVENT`).
+    """The latest journalled Worker reading (`worker_history.WORKER_READING_EVENT`),
+    or a line saying it is missing when the chain's latest UC8 failure left none.
+
+    LAST WEEK'S READING MUST NOT STAND IN FOR IT (owner, 2026-11-29): printed
+    under this week's date it would read as this week's. The line has a reading's
+    own shape, so the text, the mail and the dashboard all print it.
+
+    Not missing when the failed run did journal its reading (what came after it
+    failed), nor when a later cycle gave one.
 
     Read off the EventLog by descending ULID, like the decision itself: the id IS
     the append order (CLAUDE.md "EventLog"). `None` before the first cognitive
     cycle, which is the normal state of a DB whose mechanical path has run and
     whose UC8 has not."""
-    rows = await db.query(
-        "SELECT payload FROM event_log WHERE type = :t ORDER BY id DESC LIMIT 1",
+    readings = await db.query(
+        "SELECT id, source_id, payload FROM event_log WHERE type = :t ORDER BY id DESC LIMIT 1",
         t=WORKER_READING_EVENT,
     )
-    return _json_map(rows[0]["payload"]) if rows else None
+    failures = await db.query(
+        "SELECT id, source_id FROM event_log WHERE type = :t AND source_uc = 'chain' "
+        "AND json_extract(payload, '$.step') = 'uc8' ORDER BY id DESC LIMIT 1",
+        t=ERROR_EVENT,
+    )
+    reading = readings[0] if readings else None
+    if failures and (
+        reading is None
+        or (reading["id"] < failures[0]["id"] and reading["source_id"] != failures[0]["source_id"])
+    ):
+        return {
+            "market_signal_decision_date": None,
+            "market_signal_assessment": WORKER_ANALYSIS_MISSING,
+            "market_signal_reading": {"bottom_line": WORKER_ANALYSIS_MISSING, "sections": []},
+        }
+    return _json_map(reading["payload"]) if reading else None
 
 
 async def _latest_market_signal_decision(db: InvestmentDB) -> dict[str, Any] | None:

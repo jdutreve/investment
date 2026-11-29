@@ -11,24 +11,29 @@ import json
 from collections.abc import AsyncIterator
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
 from conftest import a_reading
 from pydantic_ai.models.test import TestModel
 
+from investment import decision_cycle as DC
 from investment.db.sqlite import InvestmentDB
 from investment.decision_cycle import (
     PLANNER_CONTEXT_EVENT,
+    journal_planner_context,
     render_context_for_worker,
     run_decision_cycle,
 )
 from investment.mechanical.gates import Caps
 from investment.planner.context import PlannerContext
-from investment.planner.post import PlannerPost
+from investment.planner.post import PlannerPost, PostPlannerResult
 from investment.planner.pre import PlannerPre
 from investment.planner.worker_history import WORKER_READING_EVENT
 from investment.worker.agent import build_worker_agent
+from investment.worker.result import WorkerResult
+from investment.writeback import writeback as W
 
 USER = {"max_single_asset_pct": 50.0, "max_drawdown_pct": -25.0}
 THRESHOLDS = {
@@ -153,7 +158,6 @@ def _overrides(pre: PlannerPre, worker: object, post: PlannerPost, worker_out: d
             "evaluations": [],
             "scenario_updates": [],
             "confrontations": [],
-            "innovations": [],
             "regime_notes": "coherent",
         }
     )
@@ -214,6 +218,217 @@ async def test_every_cycle_is_knowledge_only(rig) -> None:  # type: ignore[no-un
     assert selected == [inv["id"] for inv in result.context.top_invariants]
     assert set(selected) <= set(journalled["candidate_invariant_ids"])
     assert journalled["notes"] == result.context.notes
+
+
+async def test_an_infinite_calmar_survives_the_journal(rig) -> None:  # type: ignore[no-untyped-def]
+    """Found on the live data, 2026-11-29: strict JSON made it null, and the
+    Worker's text read "?" where the first attempt had read "n/a"."""
+    db, *_ = rig
+    context = PlannerContext(
+        regime={},
+        global_liquidity={},
+        ranking=[],
+        scenarios=[],
+        top_invariants=[],
+        recent_proposals=[],
+        passages=[],
+        notes="",
+        favors=[{"strategy_id": "s", "calmar_rolling": float("inf")}],
+        stack_caps=Caps(max_single_asset_pct=60.0, max_drawdown_pct=-25.0),
+    )
+    await journal_planner_context(db, context, "text", trigger="weekly", run_id="run-1")
+    assert (await DC.load_saved_cycle(db, "run-1")).context == context
+    assert (await DC.load_saved_cycle(db, "run-2")) == DC.SavedCycle()
+    stored = await db.query("SELECT json_valid(payload) AS ok FROM event_log")
+    assert stored[-1]["ok"] == 1
+
+
+_CRASH_POINTS = [
+    "journal_planner_context",
+    "journal_worker_reading",
+    "record_book",
+    "commit_knowledge",
+    "_commit_confrontations",
+    "_commit_evaluations",
+    "_commit_scenario_updates",
+    "commit_innovations",
+]
+
+
+@pytest.mark.parametrize("after", [False, True], ids=["before", "after"])
+@pytest.mark.parametrize("point", _CRASH_POINTS)
+async def test_a_resumed_cycle_pays_and_writes_everything_once(  # type: ignore[no-untyped-def]
+    rig, monkeypatch: pytest.MonkeyPatch, point: str, after: bool
+) -> None:
+    """THE OWNER'S RULE (2026-11-29): restart where it crashed, never redo, repay
+    or write twice. The cycle is broken once just before, then just after, each
+    thing it writes, and resumed."""
+    db, pre, worker, post = rig
+    await db.command(
+        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
+        "('worker-portfolio', 'W', '4s', 0, 1, 'USD', 'b', '{\"cash\": 100}', -25.0, 60.0, "
+        "'accumulation', 'tr', '2026-01-01')"
+    )
+    strategy = "s-test"
+    await db.command(
+        "INSERT INTO strategy (id, title, description, framework_id, conviction, enabled, "
+        "conditions, source, status, date_opened, trace, created_at, updated_at) VALUES "
+        "(:id, 'S', 'd', '4s', 50, 1, '', 'corpus', 'active', '2026-01-01', 't', "
+        "'2026-01-01', '2026-01-01')",
+        id=strategy,
+    )
+    out = _worker_output()
+    out["market_signal_assessment"]["forecasts"] = [
+        {
+            "statement": "Change: GLD ends below 3000",
+            "ticker": "GLD",
+            "side": "below",
+            "compared_with": "value",
+            "threshold": 3000.0,
+            "horizon_weeks": 6,
+            "probability": 0.6,
+        }
+    ]
+    out["my_book"] = {"allocation": {"SPY": 60, "IEF": 40}, "rationale": "r"}
+    answer = WorkerResult.model_validate(out)
+    extracted = PostPlannerResult.model_validate(
+        {
+            "evaluations": [
+                {
+                    "strategy_id": strategy,
+                    "verdict": "neutral",
+                    "conviction_delta": 0.0,
+                    "events": ["e"],
+                    "reasoning": "r",
+                }
+            ],
+            "confrontations": [{"invariant_id": "inv-gold", "verdict": "confirmed"}],
+            "innovations": [
+                {
+                    "type": kind,
+                    "title": f"idea {kind}",
+                    "rationale": "r",
+                    "spec": {},
+                    "trace": "t",
+                    "measure": "m",
+                }
+                for kind in ("process", "data")
+            ],
+        }
+    )
+    paid: list[str] = []
+
+    async def worker_call(*_: Any, on_answer: Any, **__: Any) -> WorkerResult:
+        paid.append("worker")
+        await on_answer(answer)
+        return answer
+
+    async def post_call(*_: Any) -> PostPlannerResult:
+        paid.append("post")
+        return extracted
+
+    real_plan = pre.run
+
+    async def planner_call(trigger: str) -> PlannerContext:
+        paid.append("planner")
+        return await real_plan(trigger)
+
+    monkeypatch.setattr(DC, "run_worker", worker_call)
+    monkeypatch.setattr(post, "run", post_call)
+    monkeypatch.setattr(pre, "run", planner_call)
+
+    owner = DC if hasattr(DC, point) else W
+    real = getattr(owner, point)
+    crashes = [1]
+
+    async def crash_once(*args: Any, **kwargs: Any) -> Any:
+        if not crashes:
+            return await real(*args, **kwargs)
+        crashes.pop()
+        if after:
+            await real(*args, **kwargs)
+        raise RuntimeError("crash")
+
+    monkeypatch.setattr(owner, point, crash_once)
+
+    async def cycle() -> None:
+        q, s, _, _ = _overrides(pre, worker, post, out)
+        with q, s:
+            await run_decision_cycle(
+                db,
+                pre,
+                worker,
+                post,
+                trigger="weekly",
+                thresholds=THRESHOLDS,
+                today=date(2026, 11, 29),
+                run_id="run-1",
+                resume=True,
+            )
+
+    with pytest.raises(RuntimeError, match="crash"):
+        await cycle()
+    await cycle()
+
+    # A context lost BEFORE it was journalled is the one answer bought again.
+    lost_context = point == "journal_planner_context" and not after
+    assert paid == ["planner"] * (2 if lost_context else 1) + ["worker", "post"]
+    counts = {
+        row["type"]: row["n"]
+        for row in await db.query("SELECT type, COUNT(*) AS n FROM event_log GROUP BY type")
+    }
+    for event in (
+        PLANNER_CONTEXT_EVENT,
+        WORKER_READING_EVENT,
+        DC.PLANNER_POST_EVENT,
+        DC.CYCLE_COMPLETED_EVENT,
+        "WorkerBookEvent",
+        "ConfrontationEvent",
+        "EvaluationEvent",
+    ):
+        assert counts[event] == 1, event
+    assert counts[W.INNOVATION_EVENT] == 2
+    for table in ("forecast", "evaluation", "invariant_confrontations"):
+        rows = await db.query(f"SELECT COUNT(*) AS n FROM {table}")
+        assert rows[0]["n"] == 1, table
+    assert (await db.query("SELECT COUNT(*) AS n FROM innovation"))[0]["n"] == 2
+
+
+async def test_an_answer_saved_before_its_review_is_used_as_it_is(  # type: ignore[no-untyped-def]
+    rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The process dies during the review turn: the answer was already paid for."""
+    db, pre, worker, post = rig
+    answer = WorkerResult.model_validate(_worker_output())
+    calls = 0
+
+    async def dies_in_review(*_: Any, on_answer: Any, **__: Any) -> WorkerResult:
+        nonlocal calls
+        calls += 1
+        await on_answer(answer)
+        raise RuntimeError("killed in review")
+
+    monkeypatch.setattr(DC, "run_worker", dies_in_review)
+
+    async def cycle() -> Any:
+        q, s, _, p = _overrides(pre, worker, post, _worker_output())
+        with q, s, p:
+            return await run_decision_cycle(
+                db,
+                pre,
+                worker,
+                post,
+                trigger="weekly",
+                thresholds=THRESHOLDS,
+                run_id="run-1",
+                resume=True,
+            )
+
+    with pytest.raises(RuntimeError, match="killed in review"):
+        await cycle()
+    assert (await cycle()).worker_result == answer
+    assert calls == 1
 
 
 async def test_the_readings_forecasts_are_recorded_with_it(rig) -> None:  # type: ignore[no-untyped-def]

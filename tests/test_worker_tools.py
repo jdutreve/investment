@@ -140,6 +140,36 @@ def test_a_larger_limit_is_overridden_not_trusted() -> None:
     assert "1000" not in out
 
 
+# 0..99, so the first value read says which page came back.
+_HUNDRED_ROWS = (
+    "WITH RECURSIVE t(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM t WHERE n < 99) SELECT n FROM t"
+)
+
+
+@pytest.mark.parametrize(
+    ("tail", "first", "count"),
+    [
+        ("LIMIT 20 OFFSET 40", 40, 20),
+        ("limit 5 offset 10", 10, 5),
+        ("LIMIT 1000 OFFSET 40", 40, DB_QUERY_MAX_ROWS),
+        ("LIMIT 40, 5", 40, 5),
+        ("LIMIT 40, 1000", 40, DB_QUERY_MAX_ROWS),
+    ],
+)
+async def test_a_page_is_read_at_its_offset_and_still_capped(
+    tools: WorkerTools, tail: str, first: int, count: int
+) -> None:
+    """2026-11-29: each page came back as a syntax error, from a second LIMIT."""
+    rows = await tools.db_query(f"{_HUNDRED_ROWS} {tail}")
+    assert (rows[0]["n"], len(rows)) == (first, count)
+
+
+@pytest.mark.parametrize("comment", ["-- all", "/* all"])
+async def test_a_trailing_comment_cannot_lift_the_row_cap(tools: WorkerTools, comment: str) -> None:
+    """It comments out the LIMIT appended after it."""
+    assert len(await tools.db_query(f"{_HUNDRED_ROWS} {comment}")) == DB_QUERY_MAX_ROWS
+
+
 async def test_the_cap_binds_on_real_rows(tools: WorkerTools) -> None:
     rows = await tools.db_query("SELECT * FROM market_data")
     assert len(rows) == DB_QUERY_MAX_ROWS

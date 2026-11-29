@@ -10,6 +10,7 @@ import pytest
 
 from investment.db.seed_data import SYSTEM_THRESHOLDS
 from investment.db.sqlite import InvestmentDB
+from investment.gmail.render import render_digest_html
 from investment.telegram import digest as D
 
 
@@ -53,11 +54,6 @@ def _digest(**over: object) -> str:
                 # READ from the snapshot, not recomputed: it was decided against
                 # the cap in force on that date (db/schema.py).
                 "excluded_from_candidacy": 1,
-                # NO `demoted` key, and its absence is the assertion: the
-                # snapshot rows the ranking job writes have no such column, so
-                # the digest must derive the demotion from `calmar_rolling`
-                # (snapshots.is_demoted). Handing it a flag here is what kept
-                # the unreachable warning looking tested.
             },
         ],
         "invariants": [
@@ -120,13 +116,12 @@ def test_render_is_complete_and_readable() -> None:
     text = _digest()
     # the regime with its strength, said as a score and not as a probability
     assert "Regime: Stagflation (signal strength 78/100, not a probability)" in text
-    # ranking with defender star and a demoted warning
+    # ranking with the defender star, and a low Calmar printed without a warning
     assert "1. 4S Balanced: Sortino 1.18 ★ (defender)" in text
     assert "Calmar 1.9" in text and "NAV n/a" in text  # no nav on this fixture row
-    assert "⚠️ (demoted: Calmar 0.6 below 1.0)" in text
-    # ... and the eligible row above it carries no warning at all
-    assert "1.9 ⚠️" not in text
-    # the drawdown breach is a SEPARATE rule: it restricts, it does not demote
+    assert "Calmar 0.6" in text and "demoted" not in text
+    assert "a record under 36 months is ranked after the others" in text
+    # the drawdown breach restricts, it does not move the row
     assert "⛔ excluded from defender role and proposal candidacy (drawdown -18.2%)" in text
     # Owner, 2026-11-22: the candidates, the recurring critiques, the scoreboard
     # and the defender block left the digest; none decided anything.
@@ -711,3 +706,56 @@ def test_a_pending_book_says_what_it_would_hold_through_todays_overlay() -> None
         "— through "
         "today's trend lines it would hold IEF 100"
     )
+
+
+# -- a Worker cycle that failed ---------------------------------------------
+
+
+async def _journal(db: InvestmentDB, type_: str, run_id: str, payload: dict[str, object]) -> None:
+    async with db.transaction():
+        await db.append_event(
+            type=type_,
+            source_uc="chain" if type_ == "ErrorEvent" else "UC8",
+            source_id=run_id,
+            payload=payload,
+        )
+
+
+_OLD_READING: dict[str, object] = {
+    "market_signal_decision_date": "2026-08-03",
+    "market_signal_assessment": "LAST WEEK'S VIEW",
+    "market_signal_reading": {"bottom_line": "LAST WEEK'S VIEW", "sections": []},
+}
+
+
+async def test_a_failed_cycle_says_so_instead_of_showing_last_weeks_reading(
+    db: InvestmentDB,
+) -> None:
+    """Under this week's date, last week's reading would read as this week's."""
+    await _journal(db, D.WORKER_READING_EVENT, "run-1", _OLD_READING)
+    await _journal(db, "ErrorEvent", "run-2", {"step": "uc8"})
+    reading = (await D.collect_digest_inputs(db))["worker_reading"]
+
+    text = _digest(market_signal=_DECISION, worker_reading=reading)
+    html = render_digest_html(
+        (await D.collect_digest_inputs(db)) | {"market_signal": _DECISION},  # type: ignore[arg-type]
+        {},
+        date(2026, 8, 9),
+    )
+    for rendered in (text, html):
+        assert "Worker analysis missing" in rendered
+        assert "LAST WEEK" not in rendered
+
+
+async def test_the_reading_shows_when_the_failure_came_after_it(db: InvestmentDB) -> None:
+    """The Worker answered and the step after it failed: nothing is missing."""
+    await _journal(db, D.WORKER_READING_EVENT, "run-1", _OLD_READING)
+    await _journal(db, "ErrorEvent", "run-1", {"step": "uc8"})
+    assert (await D.collect_digest_inputs(db))["worker_reading"] == _OLD_READING
+
+
+async def test_a_later_reading_ends_the_missing_line(db: InvestmentDB) -> None:
+    await _journal(db, "ErrorEvent", "run-1", {"step": "uc8"})
+    await _journal(db, D.WORKER_READING_EVENT, "run-2", _OLD_READING)
+    await _journal(db, "ErrorEvent", "run-3", {"step": "ranking"})  # not the Worker's
+    assert (await D.collect_digest_inputs(db))["worker_reading"] == _OLD_READING

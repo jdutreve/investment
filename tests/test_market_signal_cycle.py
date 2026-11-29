@@ -628,7 +628,6 @@ async def test_decision_then_digest_through_the_chain_runner(db: InvestmentDB) -
     # because it was pinning the same stale string the digest was printing.
     assert f"{'/'.join(str(w) for w in MS.MA_WINDOWS)}d overlay: SPY below trend" in text
     assert f"{MS.TREND_HAVEN} 0→50" in text  # the overlay's redirect, in the move line
-    assert "Paper-tests in progress: 1" in text
 
 
 async def test_a_bridge_proposal_the_same_monday_cannot_hide_the_decision(

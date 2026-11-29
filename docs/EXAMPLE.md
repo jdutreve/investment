@@ -260,8 +260,7 @@ Invariant {
   weight_effective: 0.400         ← max((0.20 × 4 + 2) / (4 + 3), 0.05)
   embedding: [384 floats]
   trace: "One refutation: 2023 bull run where high-Sharpe strategies
-          outperformed. This invariant motivates the calmar<1.0 ranking
-          demotion and the 1.5 proposal gate."
+          outperformed. This invariant motivates the 1.5 proposal gate."
   created_at: 2026-03-01
   validated_at: 2026-03-02
   updated_at: 2026-03-15
@@ -354,8 +353,8 @@ days; cumulative returns on calendar windows). Units: decimal fractions;
 percent formatting only in Telegram. 4 rows shown, 3 omitted for brevity.
 
 **Rank rule:** `sortino_rolling` DESC; tie-break (within 0.02)
-`calmar_rolling` DESC; final tie-break `max_drawdown`. `calmar_rolling < 1.0`
-demoted to the bottom. `max_drawdown` breaching the **user** rule (-15%)
+`calmar_rolling` DESC; final tie-break `max_drawdown`. A record under 36 months
+is ranked after the others. `max_drawdown` breaching the **user** rule (-15%)
 keeps the row but excludes defender role + proposal candidacy.
 
 ```
@@ -416,13 +415,13 @@ portfolio_weekly_snapshot {
   designed_regime_type_id: null
   primary_strategy_id: "momentum-macro"
   allocation: {SPY:40, TLT:30, GLD:15, DJP:10, cash:5}
-  rank: 7                                     ← calmar 0.6 < 1.0 → demoted to bottom
+  rank: 7                                     ← lowest sortino
   sharpe_rolling: 0.22, sortino_rolling: 0.31, calmar_rolling: 0.6
   max_drawdown: -0.182, volatility: 0.16
   gap_to_defender: {sharpe_delta:-0.49, sortino_delta:-0.87, calmar_delta:-1.3,
                     max_drawdown_delta:-0.141}
   recommendation: "monitor"
-  trace: "Calmar-demoted; drawdown -18.2% breaches the -15% user rule →
+  trace: "Drawdown -18.2% breaches the -15% user rule →
           excluded from defender role and proposal candidacy"
 }
 ```
@@ -706,8 +705,8 @@ row by Writeback.
    2. 4S Stagflation Defensive: 1.10              Calmar 1.7
    3. Permanent Balanced      : 0.72              Calmar 1.1
    ...
-   7. Momentum Macro Rotation : 0.31              Calmar 0.6 ⚠️ (demoted;
-      drawdown -18.2% breaches the -15% rule)
+   7. Momentum Macro Rotation : 0.31              Calmar 0.6 ⛔ (drawdown
+      -18.2% breaches the -15% rule)
 
 🔑 Key Invariants (effective weight):
    • TIPS inflation persistence : 0.877 (8/9 confirmed)     [Dalio]

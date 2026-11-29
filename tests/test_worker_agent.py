@@ -519,3 +519,16 @@ def test_a_system_idea_says_how_it_will_be_measured() -> None:
         ImprovementProposal(
             type=ImprovementType.process, title="t", rationale="r", spec={}, trace="tr"
         )
+
+
+async def test_every_worker_request_asks_for_prompt_caching(tmp_path: Path) -> None:
+    """Without it, some providers bill the whole conversation again at each tool
+    turn: 2.26 $ a cycle instead of 0.83 $ (2026-11-29)."""
+    db = InvestmentDB(tmp_path / "cache.db")
+    try:
+        agent = build_worker_agent(db, "x/y", "sk-test", reasoning_effort="high")
+        settings = agent.model_settings
+        assert isinstance(settings, dict)
+        assert settings["extra_body"] == {"cache_control": {"type": "ephemeral"}}
+    finally:
+        await db.close()

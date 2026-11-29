@@ -169,14 +169,13 @@ layer, the run-lock, the CLI and the bot. What this spec adds: `ops/api.py`
 - The latest `portfolio_weekly_snapshot`, in the stored `rank` order.
   Client-side sorting is a *view* over that table; it never becomes the order
   of record.
-- Row badges, each distinct and separately legible, because these are four
-  different rules: **defender ★**, **BENCHMARK** (`all-weather-USD`, `spy-USD`
-  — ranked so they are seen, refused by kind so they can never be proposed),
-  **demoted** (`calmar_rolling < 1.0`), **excluded from candidacy** (breaches
-  the user drawdown rule). Benchmark-ness and drawdown-breach are *not* the
-  same flag and must not render as one.
-- Columns: rank, portfolio, 1y return, Sortino, Sharpe, Calmar, max drawdown,
-  volatility, NAV, recommendation.
+- Under each portfolio's name, the allocation stored with that snapshot, for
+  every row (owner, 2026-11-29). One badge only: **excluded from candidacy**
+  (breaches the user drawdown rule). The benchmark rule still applies; it is
+  no longer labelled on this page. A note says that a record under 36 months is
+  ranked after the others.
+- Columns: rank, portfolio, 3y return, then 1y / 6m / 3m return (muted: recency
+  only), CAGR, Sortino, Sharpe, Calmar, max drawdown, volatility.
 - Date picker: re-render any past snapshot date, exactly as the digest does.
 - Portfolio detail: allocation **grouped by asset class** (so the concentration
   cap is legible against the thing it actually binds — `SPY 50 / VTI 20` is 70%
@@ -188,8 +187,8 @@ layer, the run-lock, the CLI and the bot. What this spec adds: `ops/api.py`
 
 - Row order matches `invest ranking` and Telegram `/ranking` exactly, with the
   defender starred in all three.
-- Sorting by any column never changes which row is defender, benchmark,
-  demoted or excluded.
+- Sorting by any column never changes which row is defender, benchmark
+  or excluded.
 - A benchmark row is visible in the ranking and offers no control that would
   propose it.
 - NAV series with different inception dates are never presented as comparable

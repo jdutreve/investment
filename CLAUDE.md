@@ -153,7 +153,13 @@ Scheduling (Europe/Zurich; laptop sleeps — ADR-002, so NO nightly cron):
   only the UC8 decision + digest gate on the monthly cadence. Indicative times,
   strictly sequential, abort +
   Telegram alert on failure; DUE-ON-START at launch/wake if the last success
-  predates the most recent Sunday 08:00): 08:00 catch-up (market TS, regime
+  predates the most recent Sunday 08:00; A FAILURE RESTARTS WHAT FAILED,
+  NOT THE CHAIN (owner, 2026-11-29): never redo, repay or write twice. Each step
+  is journalled under the run's id and a same-day retry continues that run at
+  its first uncompleted step, inside UC8 at the first paid answer not yet
+  journalled; a step that calls a model stops after 3 failures in a run, and when
+  it is UC8 the digest still goes out, saying "Worker analysis missing"; a later
+  day, or a chain the owner asks for, is a new run from the top): 08:00 catch-up (market TS, regime
   step per new monthly print, NAV, expiry sweep) → 08:02
   **market-signal monthly decision** (`market_signal_cycle.py` — ADR-007's LIVE
   allocation: PIT inputs → credit-spread/slope signal → book → trend overlay →
@@ -182,7 +188,11 @@ Scheduling (Europe/Zurich; laptop sleeps — ADR-002, so NO nightly cron):
   that allocates — is the one the improvement cycle cannot reach. It REPORTS and
   never acts: a digest line every week and nothing else — the `warn` alert it
   raised when something Pareto-dominated the stack restated a standing fact
-  every week and was removed by the owner on 2026-10-17) → 09:00
+  every week and was removed by the owner on 2026-10-17) → plain words
+  (`planner/plain_words.py`: the Planner explains the board's "What stands out"
+  in very simple English; the code keeps the facts, an explanation shows only
+  beside the exact line it explains, and a failure never stops the chain,
+  owner 2026-11-29) → 09:00
   UC8 decision cycle (Planner Pre → Worker → Planner Post → Writeback gates;
   the Worker READS the market-signal decision as context and nuances it, it
   never re-picks the book) → 09:30 digest, sent on THREE channels
@@ -329,7 +339,10 @@ A *pairwise* "tied within 0.02" test is NOT transitive (1.00/1.015/1.03: A ties
 B, B ties C, C beats A) — it admits no consistent order and the result follows
 row order; grouping makes the key `(group, −calmar, −max_drawdown)`, a total
 order (M4).
-`calmar_rolling < 1.0` → demoted to bottom. TWO things keep a row ranked while
+A record shorter than the 756-day window is NOT COMPARABLE and is ranked after
+every other portfolio (`snapshots.is_comparable`). NO CALMAR FLOOR (owner,
+2026-11-29): a Calmar below 1.0 used to send a row to the bottom, which ranked
+spy-USD last at 0.98. TWO things keep a row ranked while
 barring it from the defender role and proposal candidacy, and they are separate
 rules with separate mechanisms: breaching the user DRAWDOWN rule (stamped on the
 snapshot as `excluded_from_candidacy`, `snapshots.breaches_drawdown_rule`), and

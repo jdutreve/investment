@@ -10,12 +10,19 @@ from pydantic_ai.models.test import TestModel
 from investment.planner.context import PlannerContext
 from investment.planner.post import (
     Confrontation,
+    ExtractedKnowledge,
     PlannerPost,
     PostPlannerResult,
     apply_guardrail,
     known_context,
 )
-from investment.worker.result import EvaluationDraft, ScenarioAdjustment, WorkerResult
+from investment.worker.result import (
+    EvaluationDraft,
+    ImprovementProposal,
+    ImprovementType,
+    ScenarioAdjustment,
+    WorkerResult,
+)
 
 
 def _context() -> PlannerContext:
@@ -200,7 +207,6 @@ async def test_run_extracts_then_guardrails() -> None:
             ],
             "scenario_updates": [],
             "confrontations": [],
-            "innovations": [],
             "regime_notes": "",
         }
     )
@@ -209,3 +215,35 @@ async def test_run_extracts_then_guardrails() -> None:
     assert isinstance(result, PostPlannerResult)
     assert result.evaluations == []  # the guardrail dropped the unknown-strategy eval
     assert "unknown strategy ghost" in result.regime_notes
+
+
+async def test_the_workers_proposals_are_committed_as_it_wrote_them() -> None:
+    """2026-11-29: the Post model turned a testable `new_invariant` into a `data`
+    idea without its condition, and nothing ever tested it."""
+    proposal = ImprovementProposal(
+        type=ImprovementType.new_invariant,
+        title="Institutional volatility-hedge panic marks equity rebounds",
+        rationale="r",
+        spec={
+            "condition": [
+                {"signal": "asset_mgr_vix", "feature": "speed", "op": ">", "value": 5.0},
+                {"signal": "lev_funds_vix", "feature": "speed", "op": "<", "value": -5.0},
+            ],
+            "effect": {"handle": "asset-class:equities"},
+        },
+        trace="t",
+    )
+    worker = WorkerResult(
+        market_signal_assessment=a_reading("d"),
+        reasoning="c",
+        scenario_adjustments=[],
+        evaluations=[],
+        innovations_proposed=[proposal],
+        my_book=None,
+    )
+    post = PlannerPost("planner/x", "sk-test", reasoning_effort="high")
+    with post.agent.override(model=TestModel(custom_output_args={"regime_notes": "n"})):
+        result = await post.run(worker, _context())
+    assert result.innovations == [proposal]
+    # The model has nowhere to write one.
+    assert "innovations" not in ExtractedKnowledge.model_fields

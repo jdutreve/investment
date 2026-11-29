@@ -197,8 +197,6 @@ async def test_ranking_keeps_the_stored_order_and_lists_its_dates(
     assert payload["rows"][0]["allocation"] == {"SPY": 60}
     # The held portfolio's id is sent, not guessed by the page.
     assert payload["stack_portfolio_id"] == "ms-stack"
-    # The control arm is labelled a benchmark on this page, without joining the kind.
-    assert "ms-trend-baseline" in payload["benchmark_ids"]
 
 
 async def test_a_page_path_reloads_as_the_page_not_a_404(client: TestClient[Any, Any]) -> None:

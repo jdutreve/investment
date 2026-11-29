@@ -1205,7 +1205,14 @@ gated disposition left is the mechanical one (dispose_market_signal).
 
 Steps run as ONE chain: each starts only after the previous succeeds. On
 failure: ErrorEvent → EventLog + Telegram alert, chain aborts (no ranking on
-stale data). Timezone Europe/Zurich.
+stale data). Each step that succeeds is journalled under the run's id: a
+retry the same day continues that run at its first uncompleted step
+(`weekly.chain_run_today`). Inside UC8, each paid answer (Planner context,
+Worker, Planner Post) is journalled whole when it lands, and each write is
+found by the run's id before it is made again (`decision_cycle.load_saved_cycle`).
+A step that calls a model stops after `MAX_PAID_STEP_FAILURES` failures in a
+run. When that step is UC8, the digest still goes out without the Worker's
+reading and says so (`digest.WORKER_ANALYSIS_MISSING`). A later day starts a new run from the top. Timezone Europe/Zurich.
 
 ```
 (event-driven: inbox watcher → ingestion + curation; backup after

@@ -23,6 +23,7 @@ from investment import weekly as M
 from investment.chain import chain_period
 from investment.db.sqlite import InvestmentDB
 from investment.market.regime import DetectorState, _load_state, _persist_state
+from investment.ops.run_lock import RunLock
 
 # A Monday, and the hour the chain is anchored to (chain.CHAIN_START_HOUR = 8).
 ZURICH = timezone(timedelta(hours=2))
@@ -180,6 +181,7 @@ def test_the_chain_runs_the_timeline_in_order(db: InvestmentDB) -> None:
         "ranking",
         "outcomes",
         "attribution",
+        "plain-words",
         "uc8",
         "digest",
     ]
@@ -505,3 +507,186 @@ async def test_an_adhoc_UC9_cycle_does_not_stand_in_for_the_weeks_own(
     week's. Counting it would let a Monday question silence Sunday's chain."""
     await _complete_cycle(db, trigger="uc9-adhoc", day="2026-08-10")
     assert await M.weekly_cycle_already_ran(db, "2026-08-09") is False
+
+
+# -- a failure restarts the step that failed, not the chain -----------------
+
+SUNDAY = date(2026, 8, 9)
+SUNDAY_0900 = datetime(2026, 8, 9, 9, 0, tzinfo=ZURICH)
+
+
+async def _event(
+    db: InvestmentDB, type_: str, run_id: str, step: str | None = None, day: date = SUNDAY
+) -> None:
+    async with db.transaction():
+        await db.append_event(
+            type=type_,
+            source_uc="chain",
+            source_id=run_id,
+            payload={"step": step} if step else {},
+            event_date=day,
+        )
+
+
+async def test_only_a_run_started_today_is_resumed(db: InvestmentDB) -> None:
+    """Tuesday's retry must recompute on Tuesday's prices."""
+    assert await M.chain_run_today(db, SUNDAY) is None
+    await _event(db, M.CHAIN_STARTED_EVENT, "run-1")
+    await _event(db, M.STEP_COMPLETED_EVENT, "run-1", "catch-up")
+    await _event(db, M.ERROR_EVENT, "run-1", "ranking")
+    run = await M.chain_run_today(db, SUNDAY)
+    assert run == M.ChainRun("run-1", frozenset({"catch-up"}), {"ranking": 1})
+    assert await M.chain_run_today(db, SUNDAY + timedelta(days=2)) is None
+
+
+async def test_a_new_run_shares_nothing_with_the_one_before(db: InvestmentDB) -> None:
+    """The owner's own chain runs whole: the steps and the failures of an earlier
+    run the same day are not its own."""
+    await _event(db, M.CHAIN_STARTED_EVENT, "run-1")
+    await _event(db, M.STEP_COMPLETED_EVENT, "run-1", "catch-up")
+    await _event(db, M.ERROR_EVENT, "run-1", "uc8")
+    await _event(db, M.CHAIN_STARTED_EVENT, "run-2")
+    assert await M.chain_run_today(db, SUNDAY) == M.ChainRun("run-2", frozenset(), {})
+
+
+def test_a_resume_never_leaves_a_hole() -> None:
+    """Each step reads what the ones before it wrote, so everything after the
+    first missing step runs."""
+
+    async def noop() -> None: ...
+
+    steps: list[Any] = [(name, noop) for name in ("a", "b", "c")]
+    names = [name for name, _ in M.remaining_steps(steps, frozenset({"a", "c"}))]
+    assert names == ["b", "c"]
+    assert M.remaining_steps(steps, frozenset({"a", "b", "c"})) == []
+
+
+def test_every_paid_step_is_a_step_of_the_chain(db: InvestmentDB) -> None:
+    """A renamed step would silently lose its bound."""
+    assert set(_steps(db)) >= M.PAID_STEPS
+
+
+@pytest.fixture
+def chain_of(db: InvestmentDB, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The real chain, lock, journal and due-check, on stand-in steps that fail
+    the number of times asked. Returns (runtime, steps run, alerts sent)."""
+
+    def build(names: list[str], failures: dict[str, int]) -> tuple[Any, list[str], list[str]]:
+        ran: list[str] = []
+        alerts: list[str] = []
+
+        def steps(*_: Any, **__: Any) -> list[Any]:
+            def step(name: str) -> Any:
+                async def run() -> None:
+                    ran.append(name)
+                    if failures.get(name, 0) > 0:
+                        failures[name] -= 1
+                        raise RuntimeError("boom")
+
+                return run
+
+            return [(name, step(name)) for name in names]
+
+        async def deliver(text: str, **_: Any) -> str:
+            alerts.append(text)
+            return "file"
+
+        real_query = db.query
+
+        async def query(sql: str, **params: Any) -> list[dict[str, Any]]:
+            # The stand-in steps read no profile; the chain only needs one to exist.
+            if "FROM user_profile" in sql:
+                return [{"id": "owner"}]
+            return await real_query(sql, **params)
+
+        monkeypatch.setattr(M, "weekly_steps", steps)
+        monkeypatch.setattr(M, "deliver", deliver)
+        monkeypatch.setattr(M, "backup_database", lambda *_, **__: None)
+        monkeypatch.setattr(db, "query", query)
+        settings = SimpleNamespace(
+            telegram_bot_token="", telegram_chat_id="", db_path=tmp_path / "main.db"
+        )
+        return SimpleNamespace(db=db, settings=settings, lock=RunLock()), ran, alerts
+
+    return build
+
+
+@pytest.mark.parametrize("broken", ["catch-up", "curation", "ranking", "uc8", "digest"])
+async def test_the_chain_resumes_at_whichever_step_failed(
+    db: InvestmentDB, chain_of: Any, broken: str
+) -> None:
+    names = ["catch-up", "curation", "ranking", "uc8", "digest"]
+    runtime, ran, alerts = chain_of(names, {broken: 1})
+
+    first = await M.chain_if_due(runtime, now=SUNDAY_0900)
+    second = await M.chain_if_due(runtime, now=SUNDAY_0900)
+
+    assert first is not None and first.failed_step == broken
+    assert second is not None and second.ok and second.run_id == first.run_id
+    # Every step succeeded once; only the broken one ran twice.
+    assert ran == [*names[: names.index(broken) + 1], *names[names.index(broken) :]]
+    assert len(alerts) == 1 and "resumes at the step that failed" in alerts[0]
+    assert await M.last_chain_success(db) is not None
+
+
+async def test_a_paid_step_stops_being_retried_and_a_new_day_starts_over(
+    db: InvestmentDB, chain_of: Any
+) -> None:
+    """Until 2026-11-29 a failing model call was paid for again at every
+    heartbeat. Before UC8 there is no digest to send: its inputs are missing."""
+    limit = M.MAX_PAID_STEP_FAILURES
+    runtime, ran, alerts = chain_of(["catch-up", "curation", "digest"], {"curation": 99})
+    for _ in range(limit):
+        await M.chain_if_due(runtime, now=SUNDAY_0900)
+    assert ran == ["catch-up", *["curation"] * limit]
+    assert "no more automatic retry today" in alerts[-1]
+
+    assert await M.chain_if_due(runtime, now=SUNDAY_0900) is None
+    assert (len(ran), len(alerts)) == (1 + limit, limit)  # nothing paid, nothing sent
+
+    await M.chain_if_due(runtime, now=SUNDAY_0900 + timedelta(days=1))
+    assert ran[-2:] == ["catch-up", "curation"]
+
+
+async def test_the_digest_goes_out_once_when_the_worker_keeps_failing(
+    db: InvestmentDB, chain_of: Any
+) -> None:
+    """The decision in the digest is mechanical (owner, 2026-11-29). It waits
+    for the last attempt, so a retry that succeeds never sends a second one."""
+    limit = M.MAX_PAID_STEP_FAILURES
+    runtime, ran, alerts = chain_of(["catch-up", "uc8", "digest"], {"uc8": 99})
+    for _ in range(limit - 1):
+        await M.chain_if_due(runtime, now=SUNDAY_0900)
+    assert "digest" not in ran
+
+    await M.chain_if_due(runtime, now=SUNDAY_0900)
+    assert ran == ["catch-up", *["uc8"] * limit, "digest"]
+    assert "The digest goes out without the Worker" in alerts[-1]
+
+    assert await M.chain_if_due(runtime, now=SUNDAY_0900) is None
+    assert ran.count("digest") == 1
+    # Not a success: tomorrow's run tries for a whole digest.
+    assert await M.last_chain_success(db) is None
+    await M.chain_if_due(runtime, now=SUNDAY_0900 + timedelta(days=1))
+    assert ran[-2:] == ["catch-up", "uc8"]
+
+
+async def test_a_digest_that_fails_without_the_worker_is_retried_alone(
+    db: InvestmentDB, chain_of: Any
+) -> None:
+    limit = M.MAX_PAID_STEP_FAILURES
+    runtime, ran, _ = chain_of(["catch-up", "uc8", "digest"], {"uc8": 99, "digest": 1})
+    for _ in range(limit + 1):
+        await M.chain_if_due(runtime, now=SUNDAY_0900)
+    assert ran == ["catch-up", *["uc8"] * limit, "digest", "digest"]
+    assert await M.chain_if_due(runtime, now=SUNDAY_0900) is None
+
+
+async def test_a_free_step_keeps_retrying(db: InvestmentDB, chain_of: Any) -> None:
+    """A laptop that wakes offline must catch up when its network is back."""
+    tries = M.MAX_PAID_STEP_FAILURES + 2
+    runtime, _, _ = chain_of(["catch-up"], {"catch-up": tries})
+    for _ in range(tries):
+        await M.chain_if_due(runtime, now=SUNDAY_0900)
+    result = await M.chain_if_due(runtime, now=SUNDAY_0900)
+    assert result is not None and result.ok

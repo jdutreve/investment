@@ -149,6 +149,26 @@ async def _worker_holdings(db: InvestmentDB) -> list[str]:
     return [t for t, w in allocation.items() if w > 0 and t != ratios.CASH_TICKER]
 
 
+# The Planner's plain-words explanation of the highlights
+# (`planner/plain_words.py`), journalled once per chain.
+EXPLAINED_EVENT = "MacroExplainedEvent"
+
+
+def line_key(line: dict[str, str]) -> str:
+    """What an explanation explains: the whole line, so one written for other
+    facts is never shown beside these."""
+    return " | ".join((line["kind"], line["text"], line["cause"]))
+
+
+async def plain_explanations(db: InvestmentDB) -> dict[str, str]:
+    """The latest explanations, by the line each explains."""
+    rows = await db.query(
+        "SELECT payload FROM event_log WHERE type = :t ORDER BY id DESC LIMIT 1",
+        t=EXPLAINED_EVENT,
+    )
+    return dict(json.loads(str(rows[0]["payload"]))["lines"]) if rows else {}
+
+
 async def macro_reading(db: InvestmentDB, today: date | None = None) -> dict[str, Any]:
     """The board, its summary, what stands out on it, per theme the sentence
     and the invariants it lights, and how each asset is moving."""
@@ -187,9 +207,15 @@ async def macro_reading(db: InvestmentDB, today: date | None = None) -> dict[str
         # what follows, and a record beside each line was noise on this panel.
         # The records are on the Lighthouses card.
         lit[home].append({"id": row["id"], "title": row["title"], "status": row["status"]})
+    plain = await plain_explanations(db)
     return {
         **payload,
-        "highlights": highlights(payload["board"], earlier["board"]),
+        # `plain` is None when nobody explained this very line: the page then
+        # shows the mechanical sentence, which is always true of the board.
+        "highlights": [
+            {**line, "plain": plain.get(line_key(line))}
+            for line in highlights(payload["board"], earlier["board"])
+        ],
         "themes": [{**theme, "invariants": lit[theme["group"]]} for theme in themes],
         # The assets as moves: which way, how fast for each, gathering or
         # losing pace. The stack's sleeves and the Worker's holdings are read off

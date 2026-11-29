@@ -271,7 +271,6 @@ async def _run(live: Path, tmp_path: Path, *, innovations: bool = False) -> Any:
             "evaluations": [],
             "scenario_updates": [],
             "confrontations": [],
-            "innovations": [],
             "regime_notes": "coherent",
         }
     )

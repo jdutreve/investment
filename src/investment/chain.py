@@ -27,6 +27,9 @@ from investment.redact import redact_exception
 logger = logging.getLogger(__name__)
 
 ERROR_EVENT = "ErrorEvent"
+# One per step that succeeded, `source_id` = the run's id: what a retry skips
+# (`weekly.chain_run_today`).
+STEP_COMPLETED_EVENT = "ChainStepCompletedEvent"
 
 # WHEN THE WEEK'S WORK IS ANCHORED. `weekday()` numbering: Monday is 0, Sunday
 # is 6 (owner decision 2026-08-12, moved from Monday).
@@ -129,17 +132,11 @@ async def run_chain(
     Returns a `ChainResult`; it never re-raises, so the scheduler stays alive to
     send the alert (M9) rather than crashing.
 
-    NO STEP-LEVEL RESUME, deliberately, and the reasoning is worth keeping
-    because the opposite was built first. A retry re-runs every step, which is
-    right for all of them but one: the mechanical steps are UPSERTs and
-    check-before-append, so re-running them on a Tuesday recomputes on Tuesday's
-    prices — strictly better than replaying Sunday's. The market-signal decision
-    is idempotent on its journalled decision date, the curation sweep on its
-    passage checkpoints, the event watch on its triage journal. UC8 is the only
-    step that both costs money and appends fresh rows every time it is called,
-    and it is guarded where it is called (`weekly.cognitive_cycle`) rather than
-    by a resume mechanism here. One question, asked by the one caller that has
-    it."""
+    EACH SUCCESS IS JOURNALLED under `run_id`, after the step has committed its
+    own results. A crash between the two runs that step again, which its
+    idempotence allows (CLAUDE.md). This runner knows nothing else of retries:
+    it runs the list it is given, and where a retry starts is the weekly chain's
+    question (`weekly.chain_run_today`)."""
     completed: list[str] = []
     for name, thunk in steps:
         try:
@@ -163,5 +160,12 @@ async def run_chain(
                     payload={"step": name, "error": message, "error_type": type(exc).__name__},
                 )
             return ChainResult(run_id, completed, name, message)
+        async with db.transaction():
+            await db.append_event(
+                type=STEP_COMPLETED_EVENT,
+                source_uc=source_uc,
+                source_id=run_id,
+                payload={"step": name},
+            )
         completed.append(name)
     return ChainResult(run_id, completed, None, None)

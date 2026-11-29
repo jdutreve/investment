@@ -16,7 +16,12 @@ from pathlib import Path
 import pytest
 
 from investment.db.sqlite import InvestmentDB
-from investment.mechanical.snapshots import ValuationRow, build_snapshot, rank_portfolios
+from investment.mechanical.snapshots import (
+    COMPARABLE_OBS,
+    ValuationRow,
+    build_snapshot,
+    rank_portfolios,
+)
 
 TIEBREAK_WINDOW = 0.02
 
@@ -29,6 +34,7 @@ def _row(
     calmar: float | None = 2.0,
     max_drawdown: float | None = -0.1,
     max_drawdown_rule: float | None = None,
+    observations: int = COMPARABLE_OBS,
 ) -> ValuationRow:
     return ValuationRow(
         portfolio_id=portfolio_id,
@@ -50,6 +56,7 @@ def _row(
         return_1y=None,
         return_3y=None,
         return_5y=None,
+        observations=observations,
     )
 
 
@@ -94,17 +101,31 @@ def test_final_tiebreak_is_max_drawdown_less_negative_wins() -> None:
     ]
 
 
-def test_calmar_below_1_is_demoted_regardless_of_sortino() -> None:
+def test_a_low_calmar_does_not_move_a_row() -> None:
+    """2026-11-29: spy-USD, third on Sortino, was ranked last for a Calmar of
+    0.98 (owner: too penalising)."""
     rows = [
         _row("defender", defender=True, sortino=0.1, calmar=1.5),
-        _row("great_sortino_bad_calmar", sortino=5.0, calmar=0.9),
+        _row("best_sortino", sortino=5.0, calmar=0.9),
         _row("ok", sortino=0.5, calmar=1.2),
     ]
     ranked = rank_portfolios(rows, TIEBREAK_WINDOW)
-    # "ok" outranks the defender on sortino (never privileged, CLAUDE.md
-    # 'Ranking rule'); "great_sortino_bad_calmar" has by far the best
-    # sortino but calmar < 1.0 demotes it to the bottom regardless.
-    assert [rr.row.portfolio_id for rr in ranked] == ["ok", "defender", "great_sortino_bad_calmar"]
+    assert [rr.row.portfolio_id for rr in ranked] == ["best_sortino", "ok", "defender"]
+
+
+def test_a_record_too_short_to_compare_comes_last_until_it_is_long_enough() -> None:
+    """Whatever its figures: five sessions gave a Calmar of 5.5."""
+
+    def order(observations: int) -> list[str]:
+        rows = [
+            _row("young", sortino=9.0, calmar=9.0, observations=observations),
+            _row("newer", sortino=8.0, observations=1),
+            _row("defender", defender=True, sortino=-1.0, calmar=0.1),
+        ]
+        return [rr.row.portfolio_id for rr in rank_portfolios(rows, TIEBREAK_WINDOW)]
+
+    assert order(COMPARABLE_OBS - 1) == ["defender", "young", "newer"]
+    assert order(COMPARABLE_OBS) == ["young", "defender", "newer"]
 
 
 def test_gap_to_defender_null_only_for_defender() -> None:

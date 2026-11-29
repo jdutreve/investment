@@ -1123,7 +1123,7 @@ DESIGNED_FOR_EDGES = [
 #
 # 5. portfolio_weekly_snapshot: one row per enabled Portfolio for the seed
 #    date; rank by sortino_rolling DESC, tie-break calmar_rolling DESC then
-#    max_drawdown; calmar < 1.0 demoted; market_context, returns,
+#    max_drawdown; a record under 36 months last; market_context, returns,
 #    gap_to_defender (null for defender), recommendation='maintain'.
 #
 # 6. SeedEvent → EventLog with full inventory and schema_version.
@@ -1462,7 +1462,7 @@ Original list, kept for the contracts it pins:
   conviction_delta ∈ [-10, +10]; every non-neutral verdict cites ≥1
   concrete data point in events[].
 - `skill-rank-portfolios.md` — EXPLAIN the mechanical ranking (never re-rank);
-  flag calmar demotions and drawdown-rule exclusions.
+  flag records too short to compare and drawdown-rule exclusions.
 - `skill-compare-vs-defender.md` — challenger gaps, downside-profile flags,
   switch commentary folded into `reasoning` (used as Proposal reasoning).
   > **RETAINED BRIDGE (ADR-007).** No live cycle emits a switch: the ranked
@@ -1634,8 +1634,8 @@ removed the field, so completeness now means every REQUIRED key present, with
   gated) → invariant_confrontations → update_invariant_weights() →
   Invariant.updated_at. Also runs mature_invariant() on every new birth.
 - `snapshots.py` (weekly 08:50) — ranking per REVISION_NOTES rule
-  (sortino DESC, calmar tie-break 0.02, max_drawdown final; calmar<1.0
-  demoted; user-drawdown breach = defender/proposal exclusion flag) →
+  (sortino DESC, calmar tie-break 0.02, max_drawdown final; a record
+  under 36 months last; user-drawdown breach = defender/proposal exclusion flag) →
   snapshot rows + RankingEvent.
 - `outcomes.py` (weekly 08:52) — the unified improvement cycle's measuring
   arm (full spec in ARCHITECTURE): `evaluate_proposals()` (outcome verdicts
@@ -1964,7 +1964,7 @@ async def test_corpus_ingestion():           # PDF → Document + Passages; vect
 async def test_regime_detection_hysteresis():# flip-flop input does not switch before
                                              # regime_confirm_prints consecutive
                                              # concordant monthly prints per axis
-async def test_portfolio_ranking():          # all enabled ranked; calmar<1 demoted;
+async def test_portfolio_ranking():          # all enabled ranked; short record last;
                                              # gap_to_defender null only for defender
 async def test_favors_targets_strategy():    # RegimeType -[FAVORS]-> Strategy only
 async def test_holds_primary():              # exactly one HOLDS primary=true per Portfolio

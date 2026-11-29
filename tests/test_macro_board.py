@@ -270,6 +270,22 @@ def test_highlights_name_the_extreme_the_mover_and_what_changed() -> None:
     assert lines[4]["text"] == "2 series worsening, 0 improving, 3 steady."
 
 
+@pytest.mark.parametrize(
+    ("rank", "position", "direction", "moving"),
+    [
+        (1.0, "near its ten-year high", -1, "but now falling"),
+        (0.0, "near its ten-year low", 1, "but now rising"),
+        (0.0, "near its ten-year low", -1, "and still falling"),
+    ],
+)
+def test_an_extreme_is_still_moving_only_toward_its_own_end(
+    rank: float, position: str, direction: int, moving: str
+) -> None:
+    """2026-11-29: "near its ten-year high and still falling"."""
+    board = [_series("yield", rank=rank, position=position, direction=direction)]
+    assert mb.highlights(board, board)[0]["text"] == f"Yield (yield) {position} {moving}."
+
+
 def test_a_theme_in_trouble_names_the_probable_cause() -> None:
     board = [
         {**_series("DGS10", short="the 10-year yield", news="bad", rank=0.97), "salience": 1},

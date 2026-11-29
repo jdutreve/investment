@@ -679,15 +679,21 @@ def highlights(board: list[dict[str, Any]], earlier: list[dict[str, Any]]) -> li
         key=lambda e: -max(e["rank"], 1 - e["rank"]),
     )[:MAX_EXTREMES]
     for e in extremes:
+        end = 1 if e["rank"] >= 0.5 else -1
         moving = ""
         if e["direction"]:
-            moving = " and still " + ("rising" if e["direction"] > 0 else "falling")
+            # "Still" only toward the end it stands at: on 2026-11-29 a yield
+            # near its ten-year high read "and still falling".
+            moving = (" and still " if e["direction"] == end else " but now ") + (
+                "rising" if e["direction"] > 0 else "falling"
+            )
         lines.append(
             {
                 "kind": "At an extreme",
                 "tone": e["news"],
                 "text": f"{_named(e)} {e['position']}{moving}.",
-                "cause": probable_cause(e, 1 if e["rank"] >= 0.5 else -1, board),
+                "cause": probable_cause(e, end, board),
+                "ticker": e["ticker"],
             }
         )
         told.add(e["ticker"])
@@ -710,6 +716,7 @@ def highlights(board: list[dict[str, Any]], earlier: list[dict[str, Any]]) -> li
                     f"{'much faster' if e['move_size'] == 'sharp' else 'faster'} than usual{way}."
                 ),
                 "cause": probable_cause(e, e["direction"], board),
+                "ticker": e["ticker"],
             }
         )
         told.add(e["ticker"])
@@ -735,6 +742,7 @@ def highlights(board: list[dict[str, Any]], earlier: list[dict[str, Any]]) -> li
                     f"{_named(e)}: {THEME_WORDS[before[e['ticker']]]} a month ago, "
                     f"{THEME_WORDS[e['news']]} now."
                 ),
+                "ticker": e["ticker"],
                 # Worse means it went away from its favourable side, better toward it.
                 "cause": probable_cause(
                     e,
@@ -767,6 +775,7 @@ def highlights(board: list[dict[str, Any]], earlier: list[dict[str, Any]]) -> li
                     if worst
                     else ""
                 ),
+                "ticker": "",
             }
         )
     return lines

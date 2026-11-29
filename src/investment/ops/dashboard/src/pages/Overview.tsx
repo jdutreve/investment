@@ -926,18 +926,25 @@ function MacroBoard({
             <div className="standout-line" key={line.text}>
               <span className={`swatch heat-${line.tone}`} />
               <span className="standout-kind">{line.kind}</span>
-              <span>
-                {line.text}
-                {line.cause ? (
-                  <span className="standout-cause"> {line.cause}</span>
-                ) : null}
-              </span>
+              {/* Plain words on the page, the exact fact and its cause on hover
+                  (owner, 2026-11-29). Without an explanation of this very
+                  line, the exact fact is what the page shows. */}
+              {line.plain ? (
+                <span title={`${line.text} ${line.cause}`.trim()}>{line.plain}</span>
+              ) : (
+                <span>
+                  {line.text}
+                  {line.cause ? (
+                    <span className="standout-cause"> {line.cause}</span>
+                  ) : null}
+                </span>
+              )}
             </div>
           ))}
           <div className="paper-note">
-            A probable cause is read from the board itself: the usual drivers
-            of that series which point the same way today. It is a convention
-            of textbook macro, not a measurement.
+            Hover over a line for the exact fact. A bet can also be a
+            protection. A probable cause is a usual link from economics
+            textbooks, not proof.
           </div>
         </div>
       ) : null}

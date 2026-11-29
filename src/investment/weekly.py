@@ -15,6 +15,7 @@ second run (main.py explains why there are two triggers at all).
 """
 
 import asyncio
+import dataclasses
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
@@ -25,6 +26,8 @@ from ulid import ULID
 
 from investment.chain import (
     CHAIN_START_HOUR,
+    ERROR_EVENT,
+    STEP_COMPLETED_EVENT,
     ChainResult,
     ChainStep,
     chain_period,
@@ -56,6 +59,7 @@ from investment.mechanical.scenarios import warm_start_scenario_probabilities
 from investment.mechanical.snapshots import build_snapshot
 from investment.mechanical.worker_book import refresh_book_nav
 from investment.ops.run_lock import AlreadyRunning
+from investment.planner.plain_words import build_plain_agent, explain_highlights
 from investment.runtime import AgentRuntime
 from investment.telegram.digest import collect_digest_inputs, render_digest
 from investment.watch.event_watch import run_event_watch
@@ -74,6 +78,17 @@ CHAIN_LOCK = "weekly-chain"
 # operation, a trigger identifies who asked for a cycle — so they are two
 # constants rather than one shared by coincidence.
 CHAIN_TRIGGER = "weekly-chain"
+
+# Opens a chain run from the top. A same-day retry keeps its `run_id`, so what
+# the run has already done is found under one id (`chain_run_today`).
+CHAIN_STARTED_EVENT = "ChainStartedEvent"
+
+# The steps that call a model, and how often one may fail in a run. The heartbeat
+# asks every 5 minutes, so unbounded it buys a failing call all day. The free
+# steps keep retrying: a laptop that wakes without a network must catch up when
+# the network returns. The next day is a new run.
+PAID_STEPS = frozenset({"event-watch", "world-events", "curation", "uc8"})
+MAX_PAID_STEP_FAILURES = 3
 
 
 def agent_now(settings: Settings) -> datetime:
@@ -106,9 +121,9 @@ async def last_chain_success(db: InvestmentDB) -> datetime | None:
 async def weekly_cycle_already_ran(db: InvestmentDB, period: str) -> bool:
     """Whether the chain's UC8 cycle has already run in the week `period` opens.
 
-    THE ONE STEP A RETRY MUST NOT REPEAT. The chain is retried whole — a partial
-    run leaves it DUE and the next heartbeat starts again from the top — and
-    that is right for every step but this one. The mechanical steps are UPSERTs
+    THE ONE STEP A RETRY MUST NOT REPEAT once it has completed. A retry on a
+    later day starts again from the top, and that is right for every step but
+    this one. The mechanical steps are UPSERTs
     and check-before-append, so re-running them on a Tuesday recomputes on
     Tuesday's prices; the market-signal decision is idempotent on its journalled
     decision date, the curation sweep on its checkpoints, the event watch on its
@@ -147,6 +162,72 @@ async def weekly_cycle_already_ran(db: InvestmentDB, period: str) -> bool:
         trigger=CHAIN_TRIGGER,
     )
     return bool(rows and int(rows[0]["n"]))
+
+
+@dataclasses.dataclass(frozen=True)
+class ChainRun:
+    """Today's chain run, as the journal tells it."""
+
+    run_id: str
+    completed: frozenset[str]
+    failures: dict[str, int]  # step -> times it failed
+
+    @property
+    def worker_gave_up(self) -> bool:
+        """UC8 has used its attempts: the digest goes out without it."""
+        return self.exhausted_step == "uc8"
+
+    @property
+    def exhausted_step(self) -> str | None:
+        """The paid step that has used its attempts without succeeding."""
+        for step in sorted(PAID_STEPS - self.completed):
+            if self.failures.get(step, 0) >= MAX_PAID_STEP_FAILURES:
+                return step
+        return None
+
+
+async def chain_run_today(db: InvestmentDB, today: date) -> ChainRun | None:
+    """The latest run if it started today, else None: start a new one.
+
+    A FAILURE RESTARTS THE STEP THAT FAILED, NOT THE CHAIN (owner, 2026-11-29).
+    Every step commits its own results. Starting from the top took 10 to 30
+    minutes and paid the literature pass and the Planner again, three times that
+    morning, to reach the step that had failed.
+
+    TODAY ONLY. A chain retried on Tuesday must recompute on Tuesday's prices
+    rather than speak on Sunday's.
+
+    THE LATEST RUN, never an earlier one: the owner's own `/chain` opens a new
+    run, and if it breaks half way its results are what the retry continues."""
+    started = await db.query(
+        "SELECT source_id, event_date FROM event_log WHERE type = :t ORDER BY id DESC LIMIT 1",
+        t=CHAIN_STARTED_EVENT,
+    )
+    if not started or started[0]["event_date"] != today.isoformat():
+        return None
+    run_id = str(started[0]["source_id"])
+    rows = await db.query(
+        "SELECT type, json_extract(payload, '$.step') AS step, COUNT(*) AS n FROM event_log "
+        "WHERE source_id = :run AND source_uc = 'chain' AND type IN (:done, :error) "
+        "GROUP BY type, step",
+        run=run_id,
+        done=STEP_COMPLETED_EVENT,
+        error=ERROR_EVENT,
+    )
+    return ChainRun(
+        run_id,
+        frozenset(str(r["step"]) for r in rows if r["type"] == STEP_COMPLETED_EVENT),
+        {str(r["step"]): int(r["n"]) for r in rows if r["type"] == ERROR_EVENT},
+    )
+
+
+def remaining_steps(steps: list[ChainStep], completed: frozenset[str]) -> list[ChainStep]:
+    """From the first step not completed ONWARD, never a hole in the middle: each
+    step reads what the ones before it wrote."""
+    for position, (name, _) in enumerate(steps):
+        if name not in completed:
+            return steps[position:]
+    return []
 
 
 async def record_chain_success(db: InvestmentDB, when: datetime) -> None:
@@ -232,7 +313,18 @@ def weekly_steps(
             thresholds=thresholds,
             today=today,
             run_id=run_id,
+            resume=True,  # continue what this run already did, if anything
         )
+
+    async def plain_words() -> None:
+        """Before UC8, so a failing Worker does not cost it. Never raises over
+        its model call (`planner/plain_words.py`)."""
+        agent = build_plain_agent(
+            settings.planner_model,
+            settings.openrouter_api_key,
+            reasoning_effort=settings.planner_reasoning_effort,
+        )
+        await explain_highlights(db, agent, run_id=run_id, today=today)
 
     async def digest() -> None:
         """Render and SEND — to THREE channels now (owner, 2026-08-17): the
@@ -360,32 +452,57 @@ def weekly_steps(
         # this judges the one strategy `strategy_probation_check` cannot reach
         # (`source='corpus'`), which happens to be the one that allocates.
         ("attribution", lambda: run_signal_attribution(db, today=today)),
+        ("plain-words", plain_words),
         ("uc8", cognitive_cycle),
         ("digest", digest),
     ]
 
 
+def _what_happens_next(run: ChainRun | None) -> str:
+    """The alert's last sentence."""
+    if run is not None and run.exhausted_step is not None:
+        digest = "The digest goes out without the Worker's cycle. " if run.worker_gave_up else ""
+        return digest + (
+            f"'{run.exhausted_step}' calls a paid model and has failed "
+            f"{run.failures[run.exhausted_step]} times in this run: no more automatic retry "
+            "today. A new chain runs from the top tomorrow on fresh data, or when you run the "
+            "chain command."
+        )
+    return (
+        "Today, the next heartbeat resumes at the step that failed, on these results. From "
+        "tomorrow, the chain starts again from the top on fresh data."
+    )
+
+
 async def run_weekly_chain(
-    runtime: AgentRuntime, *, today: date | None = None
+    runtime: AgentRuntime, *, today: date | None = None, resume: ChainRun | None = None
 ) -> ChainResult | None:
-    """One full weekly chain, under the run-lock. `None` when the lock refused.
+    """One weekly chain, under the run-lock. `None` when the lock refused.
+
+    `resume` continues that run, under its id, at its first uncompleted step.
+    Only `chain_if_due` passes it, and this function itself for the case below:
+    a chain the owner asks for always runs whole.
+
+    A WORKER THAT KEEPS FAILING DOES NOT COST THE OWNER THE DIGEST (owner,
+    2026-11-29): the decision in it is mechanical. When UC8 has used its
+    attempts, the digest step alone runs and says the analysis is missing
+    (`digest.WORKER_ANALYSIS_MISSING`). Not before: a retry that succeeds the
+    same day would send a second one. The chain is NOT marked successful, so the
+    next day's run tries for a whole digest.
 
     On SUCCESS: stamp `last_chain_success`, then back up. On FAILURE: alert the
     owner with the step that broke — `run_chain` already appended the ErrorEvent
     and never re-raises, so this function's job is to say it out loud.
 
-    THE MARKER IS STAMPED ONLY ON A COMPLETE CHAIN. A partial run leaves the
-    chain DUE, so the next heartbeat retries it FROM THE TOP — which is right,
-    and the reason is per-step: the mechanical steps are idempotent (UPSERTs and
-    check-before-append, CLAUDE.md) and re-running them on a Tuesday recomputes
-    on Tuesday's prices rather than freezing Sunday's. The one exception is UC8,
-    which spends an LLM call and appends fresh journal rows on every pass, and
-    it is guarded at its own step (`weekly_cycle_already_ran`). The alternative
-    — a week with no ranking because one fetch failed at 08:31 — is worse than
-    any of it."""
+    THE SUCCESS MARKER IS STAMPED ONLY ON A COMPLETE CHAIN. A partial run leaves
+    the chain DUE, and the next heartbeat continues it the same day
+    (`chain_run_today`). On a later day it runs FROM THE TOP, on that day's
+    prices, which the steps allow because they are idempotent (UPSERTs and
+    check-before-append, CLAUDE.md). A UC8 cycle that completed is never
+    repeated in its week (`weekly_cycle_already_ran`)."""
     db, settings = runtime.db, runtime.settings
     today = today or agent_now(settings).date()
-    run_id = str(ULID())
+    run_id = resume.run_id if resume else str(ULID())
     token, chat = settings.telegram_bot_token, settings.telegram_chat_id
 
     async def send(text: str) -> bool:
@@ -416,12 +533,27 @@ async def run_weekly_chain(
                 today=today,
                 send=send,
             )
+            if resume:
+                steps = remaining_steps(steps, resume.completed)
+                if resume.worker_gave_up:
+                    steps = [step for step in steps if step[0] == "digest"]
+            else:
+                async with db.transaction():
+                    await db.append_event(
+                        type=CHAIN_STARTED_EVENT,
+                        source_uc="chain",
+                        source_id=run_id,
+                        payload={"run_id": run_id},
+                        event_date=today,
+                    )
             result = await run_chain(db, steps, run_id)
     except AlreadyRunning as exc:
         logger.info("weekly chain skipped: %s", exc)
         return None
 
-    if result.ok:
+    if result.ok and resume is not None and resume.worker_gave_up:
+        logger.info("weekly chain %s: digest sent without the Worker's cycle", run_id)
+    elif result.ok:
         await record_chain_success(db, datetime.now(UTC))
         # AFTER the marker, so a backup that fails cannot make the chain look
         # unfinished and re-run the whole week on the next heartbeat.
@@ -430,13 +562,15 @@ async def run_weekly_chain(
         )
         logger.info("weekly chain %s complete: %s", run_id, result.completed)
     else:
+        run = await chain_run_today(db, today)
+        resumed = "Resumed today's run. " if resume else ""
         await send(
             f"🚨 weekly chain ABORTED at step '{result.failed_step}': {result.error}\n\n"
-            f"Completed before it: {', '.join(result.completed) or 'nothing'}.\n"
-            "The steps that ran stand; the chain stays DUE and the next heartbeat re-runs it "
-            "on fresh data — except the cognitive cycle, which is not paid for twice in one "
-            "week. Nothing was ranked or proposed on half-computed state."
+            f"{resumed}Completed before it: {', '.join(result.completed) or 'nothing'}.\n"
+            "The results of the steps that ran are kept. " + _what_happens_next(run)
         )
+        if result.failed_step == "uc8" and run is not None and run.worker_gave_up:
+            await run_weekly_chain(runtime, today=today, resume=run)
     return result
 
 
@@ -454,5 +588,19 @@ async def chain_if_due(runtime: AgentRuntime, *, now: datetime | None = None) ->
     last = await last_chain_success(runtime.db)
     if not is_chain_due(last.astimezone(now.tzinfo) if last else None, now, hour=CHAIN_START_HOUR):
         return None
-    logger.info("weekly chain is DUE (last success: %s)", last)
-    return await run_weekly_chain(runtime, today=now.date())
+    today = now.date()
+    run = await chain_run_today(runtime.db, today)
+    if run is None:
+        logger.info("weekly chain is DUE (last success: %s)", last)
+    elif run.worker_gave_up and "digest" not in run.completed:
+        logger.info("weekly chain is DUE: sending the digest without the Worker's cycle")
+    elif run.exhausted_step is not None:
+        logger.info(
+            "weekly chain is DUE, not retried today: %s has used its attempts", run.exhausted_step
+        )
+        return None
+    else:
+        logger.info(
+            "weekly chain is DUE, resuming run %s after %d steps", run.run_id, len(run.completed)
+        )
+    return await run_weekly_chain(runtime, today=today, resume=run)

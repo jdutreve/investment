@@ -184,6 +184,8 @@ export interface MacroPayload {
     tone: MacroLine["news"];
     text: string;
     cause: string;
+    // The Planner's plain-words explanation of this very line, when there is one.
+    plain: string | null;
   }[];
   themes: MacroTheme[];
 }
@@ -192,7 +194,6 @@ export interface RankingPayload {
   date: string | null;
   available_dates: string[];
   rows: Row[];
-  benchmark_ids: string[];
   stack_portfolio_id: string;
 }
 

@@ -79,7 +79,7 @@ def _inputs(**overrides: Any) -> DigestInputs:
                 "return_6m": 0.02,
                 "sortino_rolling": 1.09,
                 "sharpe_rolling": 0.76,
-                "calmar_rolling": 0.5,  # < 1.0 — demoted
+                "calmar_rolling": 0.5,
                 "max_drawdown": -0.07,
                 "excluded_from_candidacy": True,
             },
@@ -218,13 +218,13 @@ def test_role_badges_are_mutually_exclusive_and_correct() -> None:
     assert "[DEFENDER]" in html  # 4s-balanced-defender
 
 
-def test_demoted_and_excluded_rows_carry_their_own_flags() -> None:
-    """CLAUDE.md's "Ranking rule": Calmar demotion and the drawdown-candidacy
-    exclusion are SEPARATE flags with separate mechanisms — both fire on the
-    fixture's defender row here (Calmar 0.5, excluded_from_candidacy True)."""
+def test_an_excluded_row_says_so_and_a_low_calmar_says_nothing() -> None:
+    """The drawdown breach is a candidacy rule and moves nothing; a Calmar of
+    0.5 is no longer a rule at all (owner, 2026-11-29)."""
     html = render.render_digest_html(_inputs(), {}, TODAY)
-    assert "demoted" in html
     assert "excluded from defender role" in html
+    assert "demoted" not in html
+    assert "A record under 36 months is ranked after the others" in html
 
 
 def test_a_blocked_gate_is_loud() -> None:

@@ -118,7 +118,7 @@ NEVER invent an id. Selecting an id absent from the pool will be rejected and
 you will be asked to correct it."""
 
 
-def _model(model_name: str, api_key: str, base_url: str) -> OpenAIChatModel:
+def planner_chat_model(model_name: str, api_key: str, base_url: str) -> OpenAIChatModel:
     provider = OpenRouterProvider(
         # Shared transport (investment/openrouter_client.py): the split
         # timeouts and the bounded keepalive live in ONE place, because a
@@ -134,7 +134,7 @@ def _model(model_name: str, api_key: str, base_url: str) -> OpenAIChatModel:
     return OpenAIChatModel(model_name, provider=provider)
 
 
-def _settings(reasoning_effort: str) -> OpenAIChatModelSettings:
+def planner_settings(reasoning_effort: str) -> OpenAIChatModelSettings:
     return OpenAIChatModelSettings(
         timeout=PLANNER_TIMEOUT_SECONDS,
         openai_reasoning_effort=reasoning_effort,  # type: ignore[typeddict-item]
@@ -146,11 +146,11 @@ def build_query_agent(
 ) -> Agent[None, QueryStrategies]:
     """Call 1a — QueryStrategies (the variable margin). No tools, no deps."""
     return Agent(
-        _model(model_name, api_key, base_url),
+        planner_chat_model(model_name, api_key, base_url),
         output_type=QueryStrategies,
         instructions=CALL1A_INSTRUCTIONS,
         retries=OUTPUT_RETRIES,
-        model_settings=_settings(reasoning_effort),
+        model_settings=planner_settings(reasoning_effort),
     )
 
 
@@ -166,12 +166,12 @@ def build_context_agent(
     """Call 1b — ContextSelection, with the never-invent output_validator bound
     to the per-run pool via deps."""
     agent: Agent[_Pools, ContextSelection] = Agent(
-        _model(model_name, api_key, base_url),
+        planner_chat_model(model_name, api_key, base_url),
         deps_type=_Pools,
         output_type=ContextSelection,
         instructions=CALL1B_INSTRUCTIONS,
         retries=OUTPUT_RETRIES,
-        model_settings=_settings(reasoning_effort),
+        model_settings=planner_settings(reasoning_effort),
     )
 
     @agent.output_validator

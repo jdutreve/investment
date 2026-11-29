@@ -32,7 +32,6 @@ from typing import Any
 from investment.db.seed_data import BENCHMARK_PORTFOLIOS
 from investment.market.liquidity import PROXY_DESCRIPTION, STATE_READINGS
 from investment.mechanical.market_signal import MA_WINDOWS, STACK_PORTFOLIO_ID
-from investment.mechanical.snapshots import is_demoted
 from investment.telegram.digest import (
     DigestInputs,
     book_label,
@@ -229,16 +228,13 @@ def _badge(row: dict[str, Any]) -> str:
 
 
 def _flags(row: dict[str, Any]) -> str:
-    """The two SEPARATE ranking flags CLAUDE.md is explicit about: Calmar
-    demotion (a sort-order rule) and the user-drawdown breach (a candidacy
-    rule). Neither implies the other and both can fire on the same row."""
-    flags = []
-    calmar = row.get("calmar_rolling")
-    if isinstance(calmar, int | float) and is_demoted(calmar):
-        flags.append(f"⚠️ demoted (Calmar {calmar:.2f} below 1.0)")
-    if row.get("excluded_from_candidacy"):
-        flags.append("⛔ excluded from defender role and proposal candidacy")
-    return f' <font color="{_RED}" size="2">{" · ".join(flags)}</font>' if flags else ""
+    """The user-drawdown breach: a candidacy rule, which never moves the row."""
+    if not row.get("excluded_from_candidacy"):
+        return ""
+    return (
+        f' <font color="{_RED}" size="2">'
+        "⛔ excluded from defender role and proposal candidacy</font>"
+    )
 
 
 def _ranking_section(ranking: list[dict[str, Any]], today: date) -> list[str]:
@@ -250,7 +246,8 @@ def _ranking_section(ranking: list[dict[str, Any]], today: date) -> list[str]:
             '<p><font color="#888888" size="2">Sortino USD, rolling 36M. Allocation and '
             f"Deepest Drawdown as of {today.isoformat()}. 3y/1y/6m are calendar-window "
             "returns; NAV omitted — not comparable across rows with different "
-            "inception dates.</font></p>"
+            "inception dates. A record under 36 months is ranked after the others: "
+            "not comparable yet.</font></p>"
         ),
         _table_open(),
         _hrow(
