@@ -1004,8 +1004,19 @@ class Decision:
 
     @property
     def below_trend(self) -> tuple[str, ...]:
-        """The sleeves the overlay redirected to TREND_HAVEN this decision."""
-        return tuple(t for t, read in self.trend.items() if read.below)
+        """The sleeves the overlay redirected this decision — to `haven`.
+
+        THE HAVEN ONLY WHEN IT IS ITSELF REDIRECTED, i.e. fully out (to cash).
+        It is all-or-nothing, so below ONE of its lines it is still in trend and
+        still the destination. Listing it on `read.below` (`share > 0`) printed
+        "IEF below trend -> redirected to IEF" on 2026-12-01, IEF 0.10% over its
+        150-day line and under its 300-day one, and the owner asked why IEF took
+        the whole stack instead of its book's 50%."""
+        return tuple(
+            t
+            for t, read in self.trend.items()
+            if read.below and (t != TREND_HAVEN or read.share >= 1.0)
+        )
 
 
 @dataclasses.dataclass(frozen=True)

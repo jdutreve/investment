@@ -878,10 +878,14 @@ def test_a_half_out_haven_is_not_announced_as_cash() -> None:
     assert half.trend["IEF"].share == 0.5
     assert half.trend["IEF"].below  # it IS below trend...
     assert half.haven == market_signal.TREND_HAVEN  # ...and still the destination
+    # ...so it is not among the REDIRECTED sleeves either: on 2026-12-01 the
+    # digest read "IEF below trend -> redirected to IEF".
+    assert "IEF" not in half.below_trend
 
     whole = decide(haven_below_fast=True, haven_below_slow=True)
     assert whole.trend["IEF"].share == 1.0
     assert whole.haven == market_signal.TREND_FALLBACK_HAVEN
+    assert "IEF" in whole.below_trend  # fully out: IEF itself goes to cash
 
 
 def test_the_decisions_haven_is_the_one_the_overlay_actually_used() -> None:
