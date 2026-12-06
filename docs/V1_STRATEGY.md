@@ -1867,3 +1867,39 @@ print the bootstrap interval the first run computed and did not display).
 which on average sends the flight to cash while bonds are already recovering;
 it trades more, not less. The 2026-11-30 entry is the cost of a rule that is
 cheaper than its alternatives over 33 years, not a defect of it.
+
+## The haven's one-month round trips, and two stricter entries (2026-12-06, `2026-12-06-haven-round-trips`)
+
+The owner's question, after the 2026-12-01 entry: is it fee-efficient that the
+stack buys IEF for one month and sells it at the next decision, above all when
+it enters on a hairline? Protocol written before any figure, run once,
+1993-11-01..2026-07-01, fees at 23 bps an order.
+
+**Part 1, what the rule does.** A round trip is a decision raising IEF by 25
+points or more followed, at the next decision, by a fall of 25 points or more;
+its gain is IEF's return between the closes the two decisions trade at, times
+the weight moved.
+
+    393 decisions, 19 one-month round trips, 9 gained
+    gain +2.31% of capital, fees 3.98%, net -1.67% in 33 years = -0.05% a year
+    hairline entries (IEF within 0.5% over the line it cleared): 3, net -0.27%
+
+(A quick count shown to the owner earlier the same day read the prices on the
+wrong dates and said net -3.69%; the protocol's figure is the one above.)
+
+**Part 2, two stricter entries**, verdict by `rule_revision` (adopt only if
+adopted on the whole window and no half rejects):
+
+    variant                          window       verdict       Sortino [90%]            CAGR     turnover
+    A. in trend above BOTH lines     1993-2026    insufficient  -0.018 [-0.061, +0.021]  -0.18pp  66.5 -> 71.6
+                                     1993-2008    reject        -0.091 [-0.158, -0.035]  -0.73pp  29.4 -> 36.2
+                                     2009-2026    trade-off     +0.041 [-0.011, +0.089]  +0.29pp  37.0 -> 35.4
+    B. both lines to enter,          1993-2026    insufficient  +0.015 [-0.012, +0.043]  +0.10pp  66.5 -> 63.8
+       both broken to leave          1993-2008    insufficient  -0.023 [-0.062, +0.005]  -0.18pp  29.4 -> 30.1
+                                     2009-2026    adopt         +0.045 [+0.011, +0.084]  +0.33pp  37.0 -> 33.7
+
+**Neither is adopted.** The whipsaw the owner saw is real and costs about 0.05%
+of capital a year. A is worse before 2009. B is the only variant not worse: it
+trades a little less and gains a little after 2009, but its whole-window gain
+is inside the noise and the first half leans the other way. The rule stays as
+it is (simplicity breaks a measured tie).

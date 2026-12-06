@@ -819,6 +819,31 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="docs/V1_STRATEGY.md",
     ),
+    Finding(
+        measured_on=date(2026, 12, 6),
+        about="rule",
+        question=(
+            "Are the haven's one-month round trips (IEF bought at one decision, sold at the "
+            "next) worth their fees, and would a stricter entry — above both lines, or both "
+            "lines to enter and both broken to leave — do better?"
+        ),
+        answer="they cost little, and neither stricter entry is established",
+        evidence=(
+            "1993-2026: 19 one-month round trips in 393 decisions, 9 gained; net of fees "
+            "-1.67% of capital in all, -0.05% a year (3 on a hairline, -0.27%). Entry above "
+            "both lines: Sortino -0.018 [90%: -0.061, +0.021], 1993-2008 rejects it. Two lines "
+            "to enter, both broken to leave: Sortino +0.015 [-0.012, +0.043], fewer orders "
+            "(turnover 66.5 to 63.8), insufficient on the whole and on 1993-2008, adopted on "
+            "2009-2026 only."
+        ),
+        consequence=(
+            "The whipsaw is real and small: about 0.05% a year. A stricter entry does not "
+            "remove it at a measured gain; the hysteresis variant is the only one not worse, "
+            "and it is not established, so the simpler rule stays. Do not propose an entry "
+            "band, a both-lines entry or this hysteresis again without new evidence."
+        ),
+        record="docs/V1_STRATEGY.md",
+    ),
 )
 
 _HEADINGS = {
