@@ -827,7 +827,7 @@ FINDINGS: tuple[Finding, ...] = (
             "next) worth their fees, and would a stricter entry — above both lines, or both "
             "lines to enter and both broken to leave — do better?"
         ),
-        answer="they cost little, and neither stricter entry is established",
+        answer="0.05% a year; no stricter entry better",
         evidence=(
             "1993-2026: 19 one-month round trips in 393 decisions, 9 gained; net of fees "
             "-1.67% of capital in all, -0.05% a year (3 on a hairline, -0.27%). Entry above "
