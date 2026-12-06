@@ -325,6 +325,8 @@ async def test_the_oldest_component_is_named_not_the_composites_own_date(
         ("ECBASSETSW", "2026-08-26"),
         ("M2SL", "2026-08-20"),
         ("JPNASSETS", "2026-08-10"),
+        ("DEXUSEU", "2026-08-28"),
+        ("DEXJPUS", "2026-08-28"),
     ):
         await db.command(
             "INSERT INTO market_data (ticker, asset_class, currency, ts, level) "
@@ -355,6 +357,8 @@ async def test_a_component_with_no_data_is_named_not_skipped(db: InvestmentDB) -
         ("WALCL", "2026-08-25"),
         ("ECBASSETSW", "2026-08-26"),
         ("M2SL", "2026-08-20"),
+        ("DEXUSEU", "2026-08-28"),
+        ("DEXJPUS", "2026-08-28"),
     ):
         await db.command(
             "INSERT INTO market_data (ticker, asset_class, currency, ts, level) "
@@ -367,6 +371,36 @@ async def test_a_component_with_no_data_is_named_not_skipped(db: InvestmentDB) -
     assert standing["missing_components"] == ["JPNASSETS"]
     text = await D.build_digest(db, today=date(2026, 8, 30))
     assert "NO DATA for JPNASSETS" in text
+
+
+async def test_the_fx_that_converts_the_components_is_an_input_too(db: InvestmentDB) -> None:
+    """2026-12-06: the line said "oldest input M2SL 6d old" while DEXUSEU and
+    DEXJPUS, forward-filled into every row of the composite, had been frozen
+    for 12 days. The components named the only inputs there were when the line
+    was written; the FX that converts them was the second kind."""
+    await db.command(
+        "INSERT INTO market_data (ticker, asset_class, currency, ts, level, speed) "
+        "VALUES ('GLOBAL_LIQUIDITY', 'MACRO', 'USD', '2026-12-06', 96.2, -0.18)"
+    )
+    for ticker, ts in (
+        ("WALCL", "2026-12-03"),
+        ("ECBASSETSW", "2026-12-02"),
+        ("M2SL", "2026-11-30"),
+        ("JPNASSETS", "2026-11-29"),
+        ("DEXUSEU", "2026-11-24"),
+        ("DEXJPUS", "2026-11-24"),
+    ):
+        await db.command(
+            "INSERT INTO market_data (ticker, asset_class, currency, ts, level) "
+            "VALUES (:t, 'MACRO', 'USD', :ts, 1.0)",
+            t=ticker,
+            ts=ts,
+        )
+    standing = dict(
+        (await D.collect_digest_inputs(db, today=date(2026, 12, 6)))["global_liquidity"]
+    )
+    assert standing["oldest_component"] in {"DEXUSEU", "DEXJPUS"}
+    assert standing["oldest_component_days"] == 12
 
 
 async def test_build_digest_on_an_empty_db_says_no_proposal(db: InvestmentDB) -> None:

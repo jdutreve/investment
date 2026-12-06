@@ -1836,3 +1836,34 @@ between -0.018 and +0.008. **Refused.** The bear steepener is detectable — the
 long end drove this steepening — but over 48 years acting on it is noise; its
 gain is the one episode that prompts it (+8.2 points a year since 2025-07 at
 0.10).
+
+## A clearance band on the haven's trend test (2026-12-06, `2026-12-06-haven-band`)
+
+The Worker's proposal (`inn-01M954Y00KVK4AXFAZKEY5K0CA`): on 2026-11-30 IEF
+closed 0.10% over its 150-day line, the haven read in trend, the 2026-12-01
+decision moved the redirected share from cash to IEF, and IEF fell 1.2% the
+next session. Would a small band, or a second session's confirmation, avoid
+such hairline entries? No knob expresses either, so `measure_revision` could
+not measure it; it was measured by hand.
+
+Protocol, written before any figure: IEF counts as above a line only when its
+price is at least (1 + b) times it, b in {0.5%, 1%}; everything else as the
+rule. Windows 1993-11-01..2026-07-01, 1993-11-01..2008-12-31 and
+2009-01-02..2026-07-01; verdict by `rule_revision`'s own Pareto and bootstrap;
+adopt only if `adopt` on the whole window and no half rejects. The
+confirmation variant was not run: the stack decides once a month on one close
+and has no second session to confirm on. Run once (re-run unchanged only to
+print the bootstrap interval the first run computed and did not display).
+
+    band   window       verdict       Sortino  [90%]              Calmar  max DD   turnover
+    0.5%   1993-2026    insufficient  -0.010   [-0.034, +0.011]   -0.03   -0.6pt   66.5 -> 66.6
+    0.5%   1993-2008    reject        -0.030   [-0.069, -0.002]   -0.02    0.0     29.4 -> 30.4
+    0.5%   2009-2026    insufficient  +0.007   [-0.022, +0.032]   -0.02   -0.6pt   37.0 -> 36.1
+    1%     1993-2026    reject        -0.048   [-0.084, -0.015]   -0.11   -2.3pt   66.5 -> 70.5
+    1%     1993-2008    reject        -0.065   [-0.122, -0.020]   -0.04    0.0     29.4 -> 32.6
+    1%     2009-2026    insufficient  -0.034   [-0.083, +0.009]   -0.10   -2.3pt   37.0 -> 37.9
+
+**Refused.** A band makes the rule wait for clearance before entering bonds,
+which on average sends the flight to cash while bonds are already recovering;
+it trades more, not less. The 2026-11-30 entry is the cost of a rule that is
+cheaper than its alternatives over 33 years, not a defect of it.

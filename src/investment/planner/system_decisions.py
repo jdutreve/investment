@@ -154,6 +154,18 @@ DECISIONS: tuple[SystemDecision, ...] = (
             "2023-11 only, too short to measure any lead."
         ),
     ),
+    SystemDecision(
+        decided_on=date(2026, 12, 6),
+        innovation_ids=("inn-01M954Y01D4SQWE397W12RXCYM",),
+        outcome="applied",
+        idea="the freshness alert missing the frozen daily exchange rates",
+        reason=(
+            "every input of a composite is now watched whatever its class, and the liquidity "
+            "line names the FX as an input. The threshold stays the measured cadence rule "
+            "(a daily series is overdue after 15 days), not 5 business days. FRED itself "
+            "stopped publishing DEXUSEU and DEXJPUS after 2026-11-23: nothing to repair here."
+        ),
+    ),
 )
 
 

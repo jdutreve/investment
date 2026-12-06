@@ -241,16 +241,23 @@ async def test_fresh_sleeves_do_not_vouch_for_the_signals(db: InvestmentDB) -> N
 # -- macro freshness --------------------------------------------------------
 
 
-async def _macro_series(db: InvestmentDB, ticker: str, latest: date, spacing: int, n: int) -> None:
-    """`n` MACRO prints ending at `latest`, one every `spacing` days — the
-    cadence the alert MEASURES rather than being told."""
+async def _macro_series(
+    db: InvestmentDB,
+    ticker: str,
+    latest: date,
+    spacing: int,
+    n: int,
+    asset_class: str = "MACRO",
+) -> None:
+    """`n` prints ending at `latest`, one every `spacing` days — the cadence the
+    alert MEASURES rather than being told."""
     await db.append_ts_batch(
         "market_data",
         [
             {
                 "ts": (latest - timedelta(days=spacing * i)).isoformat(),
                 "ticker": ticker,
-                "asset_class": "MACRO",
+                "asset_class": asset_class,
                 "currency": "USD",
                 "level": 1.0,
             }
@@ -306,6 +313,29 @@ async def test_a_daily_series_is_judged_on_a_daily_cadence(db: InvestmentDB) -> 
     await _macro_series(db, "DGS10", TODAY - timedelta(days=20), spacing=1, n=13)
     alert = await A.macro_freshness_alert(db, TODAY)
     assert alert is not None and "DGS10" in alert.message
+
+
+async def test_a_frozen_composite_input_is_reported_whatever_its_class(
+    db: InvestmentDB,
+) -> None:
+    """2026-12-06: DEXUSEU and DEXJPUS (class FX, outside every watched class)
+    froze on 2026-11-24 while GLOBAL_LIQUIDITY kept advancing on their
+    forward-filled values. The Worker noticed; no alert did. An input of a
+    composite is watched because it is an input, not because of its class."""
+    await _macro_series(
+        db, "DEXUSEU", TODAY - timedelta(days=19), spacing=1, n=13, asset_class="FX"
+    )
+    alert = await A.macro_freshness_alert(db, TODAY)
+    assert alert is not None and "DEXUSEU" in alert.message
+
+
+async def test_an_fx_series_no_composite_reads_is_not_watched(db: InvestmentDB) -> None:
+    """CHFUSD=X is tracked and read by nothing (CLAUDE.md: USD end to end); a
+    frozen series nobody uses is not news."""
+    await _macro_series(
+        db, "CHFUSD=X", TODAY - timedelta(days=60), spacing=1, n=13, asset_class="FX"
+    )
+    assert await A.macro_freshness_alert(db, TODAY) is None
 
 
 async def test_the_two_book_signals_are_not_reported_twice(db: InvestmentDB) -> None:

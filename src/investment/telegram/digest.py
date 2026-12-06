@@ -18,7 +18,7 @@ from investment.chain import ERROR_EVENT
 from investment.db.seed_data import OWNER_FUNDS
 from investment.db.sqlite import InvestmentDB
 from investment.market.liquidity import (
-    COMPONENTS as LIQUIDITY_COMPONENTS,
+    INPUTS as LIQUIDITY_INPUTS,
 )
 from investment.market.liquidity import (
     PROXY_DESCRIPTION,
@@ -1346,10 +1346,12 @@ async def _liquidity_standing(db: InvestmentDB, today: date) -> dict[str, Any]:
         speed if isinstance(speed, int | float) else None,
     )
     standing["sigma"] = level_in_sigma(level) if isinstance(level, int | float) else None
-    # Placeholders off the CONSTANT's length, so a fifth component joining
-    # `liquidity.COMPONENTS` is carried here rather than silently unwatched.
-    named = ", ".join(f":c{i}" for i in range(len(LIQUIDITY_COMPONENTS)))
-    params: dict[str, Any] = {f"c{i}": t for i, t in enumerate(LIQUIDITY_COMPONENTS)}
+    # Placeholders off the CONSTANT's length, so a fifth input joining
+    # `liquidity.INPUTS` is carried here rather than silently unwatched. INPUTS,
+    # not COMPONENTS: the FX that converts them is forward-filled into the
+    # composite just the same, and was the frozen input on 2026-12-06.
+    named = ", ".join(f":c{i}" for i in range(len(LIQUIDITY_INPUTS)))
+    params: dict[str, Any] = {f"c{i}": t for i, t in enumerate(LIQUIDITY_INPUTS)}
     ages = await db.query(
         f"SELECT ticker, MAX(ts) AS ts FROM market_data WHERE ticker IN ({named}) "
         "AND ts <= :today GROUP BY ticker ORDER BY ts ASC",
@@ -1364,7 +1366,7 @@ async def _liquidity_standing(db: InvestmentDB, today: date) -> dict[str, Any]:
     # "oldest input WALCL 5d old". `alerts._oldest_series` keeps a separate
     # `absent` list for the same reason.
     seen = {str(row["ticker"]) for row in ages}
-    missing = [t for t in LIQUIDITY_COMPONENTS if t not in seen]
+    missing = [t for t in LIQUIDITY_INPUTS if t not in seen]
     if missing:
         standing["missing_components"] = missing
     if ages:

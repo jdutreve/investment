@@ -61,6 +61,7 @@ from datetime import date
 
 from investment.db.seed_data import INDICATOR_ASSET_CLASSES
 from investment.db.sqlite import InvestmentDB
+from investment.market.composites import COMPOSITES
 from investment.market_signal_cycle import DRIFT_EVENT
 from investment.mechanical.invariants import check_contradictions
 from investment.mechanical.market_signal import (
@@ -289,15 +290,22 @@ async def _macro_cadences(db: InvestmentDB, today: date) -> dict[str, tuple[floa
     `asset_class` (db/seed_data.py) and is in the Worker's prompt on every
     cycle — `render_context_for_worker` prints it in the header — so keying
     this on `'MACRO'` alone left the composite watched by nothing, which is
-    the pattern the docstring below invokes, committed inside the fix for it."""
-    tickers = [
+    the pattern the docstring below invokes, committed inside the fix for it.
+
+    AND EVERY INPUT OF A COMPOSITE, whatever its class. A composite's own row
+    keeps advancing while an input is frozen — the inputs are forward-filled onto
+    a common calendar — so watching the composite alone watches nothing. Seen
+    2026-12-06: DEXUSEU and DEXJPUS (class FX, converting the liquidity
+    components) stopped on 2026-11-24 and no line said so; the Worker found it."""
+    watched = {
         str(row["ticker"])
         for row in await db.query(
             "SELECT DISTINCT ticker FROM market_data WHERE asset_class IN "
             f"({', '.join(f':c{n}' for n in range(len(WATCHED_INDICATOR_CLASSES)))})",
             **{f"c{n}": c for n, c in enumerate(WATCHED_INDICATOR_CLASSES)},
         )
-    ]
+    }
+    tickers = sorted(watched | {t for composite in COMPOSITES for t in composite.inputs})
     if not tickers:
         return {}
     placeholders = ", ".join(f":t{n}" for n in range(len(tickers)))

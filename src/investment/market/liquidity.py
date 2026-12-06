@@ -33,6 +33,13 @@ PROXY_DESCRIPTION = "US M2 + Fed/ECB/BoJ balance sheets"
 # which is what the composite registry (market/composites.py) now reads.
 FX_TICKERS: tuple[str, ...] = ("DEXUSEU", "DEXJPUS")
 
+# EVERYTHING THE COMPOSITE IS COMPUTED FROM: the four components AND the FX that
+# converts them. The digest's "oldest input" line read `COMPONENTS` alone, so on
+# 2026-12-06 it said "oldest input M2SL 6d old" while both FX series had been
+# frozen for 12 days and forward-filled into every row — the components named
+# the only inputs there were when the line was written.
+INPUTS: tuple[str, ...] = (*COMPONENTS, *FX_TICKERS)
+
 # THE FOUR STATES, and the reason there are four rather than two.
 #
 # The composite has a STOCK (is liquidity abundant against its own 5y norm) and

@@ -796,6 +796,29 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="src/investment/db/seed_data.py",
     ),
+    Finding(
+        measured_on=date(2026, 12, 6),
+        about="rule",
+        question=(
+            "Should the haven ask for a clearance band before it counts as in trend, so a "
+            "hairline cross (IEF +0.10% over its 150-day line on 2026-11-30) does not move "
+            "the whole redirected share into it?"
+        ),
+        answer="no — it costs",
+        evidence=(
+            "IEF counted above a line only at 1.005x or 1.01x of it, 1993-11 to 2026-07: "
+            "Sortino -0.010 [90%: -0.034, +0.011] and -0.048 [-0.084, -0.015], Calmar "
+            "-0.03 and -0.11, deepest drawdown 0.6 and 2.3 points worse, more orders, not "
+            "fewer. 1993-2008 rejects both bands; 2009-2026 is insufficient for both."
+        ),
+        consequence=(
+            "A hairline cross is not a whipsaw the rule pays for on average: waiting for "
+            "clearance sends the flight to cash while bonds are already recovering. Do not "
+            "propose a band or a confirmation on the haven again; the decision is monthly "
+            "on one close, so a second-session confirmation has no session to read."
+        ),
+        record="docs/V1_STRATEGY.md",
+    ),
 )
 
 _HEADINGS = {

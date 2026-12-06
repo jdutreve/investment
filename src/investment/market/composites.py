@@ -15,7 +15,7 @@ a row in `COMPOSITES` and a compute function, nothing else.
 
 WHAT LIVES WHERE, deliberately. The FORMULAS stay in the modules that own them
 — `growth.py`, `liquidity.py`, `debt.py` — each next to the reasoning that
-justifies it, and so do the input names (`liquidity.COMPONENTS` is read by the
+justifies it, and so do the input names (`liquidity.INPUTS` is read by the
 digest's freshness line too). This registry owns only what the two PRODUCERS
 need: which composites exist, what each needs to be computed, and how its rows
 are stamped.
@@ -71,7 +71,7 @@ COMPOSITES: tuple[Composite, ...] = (
     Composite(
         "GLOBAL_LIQUIDITY",
         "GLOBAL_LIQUIDITY",
-        (*liquidity.COMPONENTS, *liquidity.FX_TICKERS),
+        liquidity.INPUTS,
         _global_liquidity,
     ),
     Composite("DEBT_TO_GDP", "MACRO", debt.DEBT_COMPONENTS, _debt_to_gdp),
