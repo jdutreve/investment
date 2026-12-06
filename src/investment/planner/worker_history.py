@@ -29,6 +29,7 @@ from typing import Any
 
 from investment.db.seed_data import TICKER_SIGNALS
 from investment.db.sqlite import InvestmentDB
+from investment.mechanical.invariants import READING_MIN_DECIDED
 from investment.planner.system_decisions import decision_for
 from investment.worker.result import PROPOSAL_HEADING, journalled_sections
 from investment.writeback.recurrence import APPLIED_EVENT
@@ -110,18 +111,42 @@ async def load_recent_ideas(db: InvestmentDB, today: date) -> list[dict[str, Any
 
 
 def idea_fate(idea: dict[str, Any]) -> str:
-    """What became of one idea, in the words the Worker reads."""
+    """What became of one idea, in the words the Worker reads.
+
+    THE OWNER'S DECISION FIRST, whatever the kind. It was read for system
+    proposals only, so a rule revision no knob expresses — reviewed in a session,
+    measured by hand and refused on 2026-12-06 — still read "strategy proposed"
+    to the Worker, the one fact that would stop it filing the same revision again."""
     kind = idea.get("type")
+    decision = next(
+        filter(None, (decision_for(i) for i in str(idea.get("ids") or "").split(","))), None
+    )
+    if decision is not None:
+        return (
+            f"{decision.outcome.upper()} by the owner on {decision.decided_on.isoformat()}: "
+            f"{decision.reason}"
+        )
     if kind == "new_invariant":
         status = idea.get("invariant_status")
         if status is None:
             return "no invariant was created from it: a duplicate of one in the corpus, or refused"
         if status == "reference":
             return f"became a REFERENCE NOTE, never measured: {_why_not_measured(idea)}"
-        return (
-            f"measured over the history: {idea.get('confirmations') or 0} confirmed, "
-            f"{idea.get('infirmations') or 0} refuted, status {status}"
+        confirmed, refuted = idea.get("confirmations") or 0, idea.get("infirmations") or 0
+        fate = (
+            f"measured over the history: {confirmed} confirmed, {refuted} refuted, status {status}"
         )
+        # TOO RARE TO EVER BE JUDGED, said once it is known (2026-12-06): the
+        # real-yield claim's condition held on ONE decided moment in 23 years, so
+        # it will read "insufficient evidence" for decades. Information, never a
+        # bar — the Worker stays free to file a narrow claim, now knowing the cost.
+        if confirmed + refuted < READING_MIN_DECIDED:
+            fate += (
+                f" — its condition held on only {confirmed + refuted} decided moment(s) of the "
+                f"history, and nothing is read below {READING_MIN_DECIDED}: as written it stays "
+                "unjudged for years. A broader condition on the same idea would be judged"
+            )
+        return fate
     if kind in ("new_strategy", "strategy_revision"):
         status = idea.get("strategy_status")
         if status is None:
@@ -132,14 +157,6 @@ def idea_fate(idea: dict[str, Any]) -> str:
         return f"strategy {status}"
     if idea.get("became"):
         return f"APPLIED by the owner, as {idea['became']}: what it has done so far is below"
-    decision = next(
-        filter(None, (decision_for(i) for i in str(idea.get("ids") or "").split(","))), None
-    )
-    if decision is not None:
-        return (
-            f"{decision.outcome.upper()} by the owner on {decision.decided_on.isoformat()}: "
-            f"{decision.reason}"
-        )
     measure = _measure(idea.get("spec"))
     if measure:
         return f"recorded for the owner; to be measured by: {measure}"

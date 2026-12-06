@@ -127,6 +127,25 @@ def test_every_fate_is_said_in_words() -> None:
         )
         == "measured over the history: 7 confirmed, 3 refuted, status proposed"
     )
+    rare = idea_fate(
+        {
+            "type": "new_invariant",
+            "invariant_status": "proposed",
+            "confirmations": 0,
+            "infirmations": 1,
+        }
+    )
+    assert "held on only 1 decided moment(s)" in rare and "broader condition" in rare
+    # The owner's decision wins over the strategy status, or a refused rule
+    # revision keeps reading "strategy proposed" (2026-12-06, the haven band).
+    refused = idea_fate(
+        {
+            "type": "strategy_revision",
+            "strategy_status": "proposed",
+            "ids": "inn-01M954Y00KVK4AXFAZKEY5K0CA",
+        }
+    )
+    assert refused.startswith("REFUSED by the owner on 2026-12-06")
     demoted = {
         "type": "new_invariant",
         "invariant_status": "reference",

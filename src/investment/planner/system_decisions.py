@@ -209,9 +209,10 @@ def describe_decisions(decisions: tuple[SystemDecision, ...] = DECISIONS) -> lis
     if not decisions:
         return []
     lines = [
-        "SYSTEM PROPOSALS ALREADY DECIDED by the owner — data and process ideas, yours or "
-        "earlier ones. Do not propose an applied one again, nor a refused one without saying "
-        "what new evidence yours brings.",
+        "PROPOSALS ALREADY DECIDED by the owner — data and process ideas, and rule revisions "
+        "no knob expresses, yours or earlier ones. Do not propose an applied one again, nor a "
+        "refused one without saying what new evidence yours brings. Anything NOT on this list "
+        "is open: new ideas are always welcome.",
     ]
     for decision in sorted(decisions, key=lambda d: (d.outcome != "refused", d.decided_on)):
         lines.append(
