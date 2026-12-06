@@ -66,9 +66,9 @@ Same context (`PlannerContextEvent 01M954JY93X3H8Y8KXCXPDF15Q`). Opus: 195 s,
 - Its own book: exited IEF into cash and SHY.
 
 **Opus 5.5 (shadow)**
-- *new_invariant*: DFII5 ≥ 2.5% → bonds outperform → **pending** (filed when
-  the agent is next stopped; dry run gave 0 decided moments). This is the
-  opposite claim on the same series: one of the two will be refuted.
+- *new_invariant* `inv-01M95ADCHWR3T20QA4G90YSMVK`: DFII5 ≥ 2.5% → bonds
+  outperform → **pending**. Filed 2026-12-06, 0 decided moments in the history.
+  This is the opposite claim on the same series: one of the two will be refuted.
 - *new_invariant*: a BAA10Y narrowing caused by a rising 10-year yield does
   not favour equities → **unmeasurable as written**. Its condition names
   `DGS10`, which is not a signal of the invariant language. Production would
