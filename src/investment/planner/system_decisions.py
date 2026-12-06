@@ -166,6 +166,36 @@ DECISIONS: tuple[SystemDecision, ...] = (
             "stopped publishing DEXUSEU and DEXJPUS after 2026-11-23: nothing to repair here."
         ),
     ),
+    SystemDecision(
+        decided_on=date(2026, 12, 6),
+        innovation_ids=("inn-01M954Y00KVK4AXFAZKEY5K0CA",),
+        outcome="refused",
+        idea="a clearance band or a confirmation on the haven's trend test",
+        reason=(
+            "measured by hand, 1993-2026: bands of 0.5% and 1% lower Sortino and Calmar, "
+            "deepen the drawdown and trade more; see the research finding of 2026-12-06."
+        ),
+    ),
+    SystemDecision(
+        decided_on=date(2026, 12, 6),
+        innovation_ids=("inn-01M8K77BTRESPVNPHZS6MP4EKV",),
+        outcome="applied",
+        idea="annualized ratios on a record of a few sessions",
+        reason=(
+            "Sharpe, Sortino and Calmar are computed from 63 sessions on; below that every "
+            "channel shows the row as warming up."
+        ),
+    ),
+    SystemDecision(
+        decided_on=date(2026, 12, 6),
+        innovation_ids=("inn-01M8K77BT8ZBW5AJKW5T4BY9AB",),
+        outcome="refused",
+        idea="euro-basis returns and drawdowns beside the dollar ones",
+        reason=(
+            "the owner decided USD end to end (2026-08-08); the euro-held retirement fund "
+            "is already read in euros, on the MSCI ACWI line."
+        ),
+    ),
 )
 
 

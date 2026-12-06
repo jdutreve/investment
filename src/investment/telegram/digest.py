@@ -198,7 +198,7 @@ def _ranking_block(ranking: list[dict[str, Any]]) -> list[str]:
             f"Calmar {calmar:.1f}  NAV {_nav(row.get('nav'))}"
             if isinstance(sortino, int | float) and isinstance(calmar, int | float)
             else f"   {row.get('rank')}. {row.get('portfolio_id')}{star}: "
-            "no 36-month record yet, not comparable on these indicators"
+            "warming up — under a quarter of record, no annualized indicator yet"
         )
         # NULL on rows written before the column existed reads as "not
         # recorded" and prints nothing — distinct from 0, "measured, compliant".

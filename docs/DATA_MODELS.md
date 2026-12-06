@@ -979,7 +979,9 @@ front says so on the line that shows it.
 - **daily_return**: `NAV(t)/NAV(t−1) − 1`.
 - **Rolling window**: 756 trading days (36M) for all `*_rolling` indicators.
   If history < 756d, use all available history and flag
-  `window_incomplete=true` in the snapshot trace.
+  `window_incomplete=true` in the snapshot trace. Sharpe, Sortino and Calmar
+  are stored only from a portfolio's 63rd session of record
+  (`ratios.MIN_ANNUALIZED_OBS`, owner 2026-12-06): before it they are NULL — a few days scaled to a year say nothing.
 - **sharpe_rolling**: `mean(r − rf_daily) / std(r, ddof=1) × √252` over the window.
 - **sortino_rolling**: `mean(r − rf_daily) / downside_dev × √252`, with
   `downside_dev = sqrt(mean(min(0, r − rf_daily)²))` (MAR = rf).

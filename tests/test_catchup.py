@@ -363,6 +363,30 @@ async def test_a_rebuilt_nav_that_starts_later_prunes_the_head_it_no_longer_cove
     assert rows[0]["ts"] == short[0].date().isoformat()
 
 
+async def test_a_record_under_a_quarter_carries_no_annualized_ratio(db: InvestmentDB) -> None:
+    """Owner 2026-12-06: two weeks of the Worker's book read Sortino -5.15. The
+    first `MIN_ANNUALIZED_OBS` sessions store Sharpe, Sortino and Calmar NULL;
+    the drawdown, which is not annualized, is kept from the first day."""
+    index = pd.bdate_range("2026-01-01", periods=ratios.MIN_ANNUALIZED_OBS + 5)
+    await _store(db, "^IRX", pd.Series(2.0, index=index))
+    nav = pd.Series(
+        [100.0 * (1.001 if i % 2 else 0.9995) ** i for i in range(len(index))], index=index
+    )
+    await ratios.persist_nav(db, "worker-portfolio", nav, window=756)
+    rows = await db.query(
+        "SELECT sharpe_rolling, sortino_rolling, calmar_rolling, drawdown FROM portfolio_nav "
+        "WHERE portfolio_id = 'worker-portfolio' ORDER BY ts"
+    )
+    young, grown = rows[ratios.MIN_ANNUALIZED_OBS - 1], rows[ratios.MIN_ANNUALIZED_OBS]
+    assert (young["sharpe_rolling"], young["sortino_rolling"], young["calmar_rolling"]) == (
+        None,
+        None,
+        None,
+    )
+    assert young["drawdown"] is not None
+    assert grown["sortino_rolling"] is not None and grown["calmar_rolling"] is not None
+
+
 async def test_a_provider_that_is_down_stops_costing_retries(
     db: InvestmentDB, tmp_path: Path
 ) -> None:

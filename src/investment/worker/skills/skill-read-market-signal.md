@@ -65,8 +65,7 @@ an impression. The anti-drift guarantee IS the value of the instrument.
 If you believe the RULE is wrong — not this month's output, but the rule —
 propose it as an innovation of type `strategy_revision`. State what the rule
 does, what you think it should do, and on what evidence. It then gets MEASURED
-over time instead of applied once on conviction: it enters probation, earns
-FAVORS or does not, and is adopted or closed mechanically.
+instead of applied once on conviction — by one of the two paths below.
 
 That is a slower path and a stronger one. A disagreement worth acting on is
 worth proving, and this is the only channel where yours can accumulate evidence
@@ -82,10 +81,17 @@ using these names:
 A revision naming these is re-run over the full 35 years immediately, against a
 baseline measured in the same pass, and gets a verdict on the spot: adopted iff
 at least one indicator (CAGR, Sortino, Calmar, max drawdown) improves and NONE
-degrades. A revision that needs
-anything else still goes through probation on the slow path — say so plainly
-rather than forcing your claim into a knob that does not fit it. A measured
-answer to the wrong question is worse than an honest wait.
+degrades.
+
+A revision no knob expresses — a band, a confirmation, a new branch, a
+different signal — is NOT measured by the machine: it has no knob to replay and
+no allocation to price. It is reviewed at the next working session, measured by
+hand under a protocol written first or refused, and the outcome reaches you as
+a research finding or among the system proposals already decided. Before filing
+one, read both lists: a question they answer is not to be asked again without
+saying what new evidence yours brings. Say plainly that yours needs code rather
+than forcing it into a knob that does not fit — a measured answer to the wrong
+question is worse than an honest wait.
 
 **What was measured and lost is part of the rule too.** Your context lists every
 setting already replayed over the history — the refused ones beside the kept

@@ -692,7 +692,7 @@ def test_the_worker_book_is_shown_with_its_return_since_inception() -> None:
         worker_book=book,
         ranking=[{"rank": 10, "portfolio_id": "worker-portfolio", "defender": False}],
     )
-    assert "10. worker-portfolio: no 36-month record yet" in text
+    assert "10. worker-portfolio: warming up" in text
     assert "Holds SHY 45 | cash 30 | IEF 25; first allocation in force 2026-11-20" in text
     assert "Since 2026-11-20: worker-portfolio +0.4% · ms-stack -0.2% · spy-USD +1.1%" in text
     assert "1 change(s) after the first, 130% of the book turned over, fees 6.1 bps" in text

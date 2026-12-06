@@ -51,6 +51,16 @@ TRADING_DAYS_PER_YEAR = 252
 # proposal_outcome_weeks) into the trading-day windows the rolling_* helpers
 # take.
 TRADING_DAYS_PER_WEEK = 5
+# THE FEWEST SESSIONS OF RECORD A PORTFOLIO'S ANNUALIZED RATIOS ARE STORED ON —
+# one quarter (owner, 2026-12-06, on the Worker's proposal
+# inn-01M8K77BTRESPVNPHZS6MP4EKV). Two weeks of the Worker's book read Sortino
+# -5.15 on 2026-12-06 and five sessions gave a Calmar of 5.5 on 2026-11-29: a
+# few days scaled to a year say nothing. Applied in `persist_nav`, the one door
+# every portfolio's series passes, so the digest, the mail, the dashboard and the
+# Worker all read NULL ("warming up") together. Not in the rolling_* functions:
+# those also serve windows a caller chose short on purpose (a proposal scored at
+# +12 weeks, a backtest period), which a floor there would empty.
+MIN_ANNUALIZED_OBS = 63
 # A plain float (not np.sqrt(TRADING_DAYS_PER_YEAR)): multiplying a Series by
 # a numpy scalar defeats pandas-stubs' overload resolution and mypy --strict
 # reports "Returning Any" on every rolling_* function below.
@@ -384,6 +394,9 @@ async def backfill_nav(
     return await persist_nav(db, portfolio_id, nav, window)
 
 
+_ANNUALIZED_RATIOS = ["sharpe_rolling", "sortino_rolling", "calmar_rolling"]
+
+
 async def persist_nav(
     db: InvestmentDB, portfolio_id: str, nav: pd.Series, window: int
 ) -> NavBackfillResult:
@@ -415,6 +428,7 @@ async def persist_nav(
             "vs_benchmark": await _vs_benchmark(db, portfolio_id, nav, window),
         }
     )
+    frame.loc[frame.index[:MIN_ANNUALIZED_OBS], _ANNUALIZED_RATIOS] = float("nan")
     rows = _nav_rows(portfolio_id, "USD", frame)
     await db.append_ts_batch("portfolio_nav", rows)
     # PRUNE THE HEAD THIS REBUILD NO LONGER COVERS. The write is INSERT OR
