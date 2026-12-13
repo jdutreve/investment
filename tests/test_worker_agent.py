@@ -13,12 +13,15 @@ import pytest
 from conftest import a_reading
 from pydantic import ValidationError
 from pydantic_ai.exceptions import UsageLimitExceeded
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart, UserPromptPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
-from pydantic_ai.usage import UsageLimits
 
+import investment.worker.agent as agent_module
 from investment.db.sqlite import InvestmentDB
 from investment.mechanical.market_signal import MA_WINDOWS
 from investment.worker.agent import (
+    CLOSING_REQUEST,
     OUTPUT_RETRIES,
     SKILL_ORDER,
     SKILLS_DIR,
@@ -192,20 +195,50 @@ async def test_round_trip_returns_a_valid_worker_result(db: InvestmentDB) -> Non
 # -- the agentic-loop budget -------------------------------------------------
 
 
-async def test_a_runaway_tool_loop_is_stopped_by_the_budget(db: InvestmentDB) -> None:
-    """The one unbounded cost in the system: the tools are ROW-capped but were
-    not CALL-capped, so a Worker that kept calling `db_query` ran until the 300s
-    timeout, billing every turn. It must FAIL, not degrade — a half-cycle
-    silently written to the graph is worse than a weekly run with no cognitive read.
-    """
+def _worker_model(*, closes: bool) -> FunctionModel:
+    """A Worker that asks for a tool call on every turn. When `closes`, it
+    answers as soon as it is told its budget is spent; otherwise it keeps
+    asking — the runaway loop the cap exists for."""
+
+    def reply(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        told = any(
+            isinstance(p, UserPromptPart) and p.content == CLOSING_REQUEST
+            for p in messages[-1].parts
+        )
+        if told and closes:
+            return ModelResponse(parts=[TextPart(_VALID_OUTPUT)])
+        return ModelResponse(parts=[ToolCallPart("portfolio_check", {"portfolio_id": "spy-usd"})])
+
+    return FunctionModel(reply)
+
+
+async def test_a_spent_budget_closes_the_research_instead_of_losing_the_cycle(
+    db: InvestmentDB, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """2026-12-13: the Worker asked for its 51st call, the step failed and the
+    paid run was thrown away. A careful Worker whose budget runs out answers
+    from what it gathered, in one turn without tools."""
+    monkeypatch.setattr(agent_module, "WORKER_TOOL_CALLS_LIMIT", 3)
     agent = build_worker_agent(db, "test/worker", "sk-test", reasoning_effort="high")
-    # TestModel(call_tools='all') calls every registered tool, then answers; the
-    # budget is squeezed below that to force the runaway path deterministically.
+    with agent.override(model=_worker_model(closes=True)):
+        result = await run_worker(agent, "ctx")
+    assert isinstance(result, WorkerResult)
+
+
+async def test_a_runaway_tool_loop_is_still_stopped_by_the_budget(
+    db: InvestmentDB, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The one unbounded cost in the system: the tools are ROW-capped but were
+    not CALL-capped, so a Worker that kept calling `db_query` ran until the
+    timeout, billing every turn. The closing turn has no tools: a Worker that
+    still calls one there fails, it does not get a second budget."""
+    monkeypatch.setattr(agent_module, "WORKER_TOOL_CALLS_LIMIT", 3)
+    agent = build_worker_agent(db, "test/worker", "sk-test", reasoning_effort="high")
     with (
-        agent.override(model=TestModel(custom_output_text=_VALID_OUTPUT)),
+        agent.override(model=_worker_model(closes=False)),
         pytest.raises(UsageLimitExceeded),
     ):
-        await run_worker_with_limits(agent, "ctx", tool_calls_limit=1, request_limit=2)
+        await run_worker(agent, "ctx")
 
 
 async def test_the_shipped_budget_does_not_bite_a_normal_cycle(db: InvestmentDB) -> None:
@@ -225,18 +258,6 @@ def test_the_shipped_budget_leaves_room_for_the_answer_and_its_retries() -> None
     request and the final structured answer costs one more, plus the schema
     retries. Equal limits would fail the cycle on its last, correct turn."""
     assert WORKER_REQUEST_LIMIT > WORKER_TOOL_CALLS_LIMIT + OUTPUT_RETRIES
-
-
-async def run_worker_with_limits(
-    agent: object, context: str, *, tool_calls_limit: int, request_limit: int
-) -> WorkerResult:
-    """`run_worker` with a squeezed budget — the shipped one is deliberately
-    generous, so the runaway path needs a tighter bound to be provoked."""
-    result = await agent.run(  # type: ignore[attr-defined]
-        context,
-        usage_limits=UsageLimits(request_limit=request_limit, tool_calls_limit=tool_calls_limit),
-    )
-    return result.output  # type: ignore[no-any-return]
 
 
 # -- the skill files (docs/TASKS.md Phase 5) ---------------------------------

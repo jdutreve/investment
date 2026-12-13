@@ -47,11 +47,18 @@ import logging
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from pydantic_ai import Agent, PromptedOutput
+from pydantic_ai import Agent, PromptedOutput, capture_run_messages
 from pydantic_ai.exceptions import (
     ModelAPIError,
     UnexpectedModelBehavior,
     UsageLimitExceeded,
+)
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    ToolCallPart,
+    ToolReturnPart,
 )
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openrouter import OpenRouterProvider
@@ -607,12 +614,14 @@ async def run_worker(
     `on_answer` receives the answer as soon as it lands, BEFORE the review turn:
     the caller persists what was paid for, and a crash in the review keeps it.
 
-    Bounded by `UsageLimits`: exceeding the budget raises `UsageLimitExceeded`,
-    which surfaces exactly like a schema exhaustion — the chain aborts and alerts
-    (CLAUDE.md: "unhandled errors surface"). Deliberately NOT caught into a
-    degraded result: a Worker that burned 12 tool calls without answering has
-    not produced a weaker opinion, it has failed, and a half-cycle silently
-    written to the graph is worse than a weekly run with no cognitive read."""
+    Bounded by `UsageLimits`. When the tool budget runs out, the Worker gets ONE
+    closing turn without tools to answer from what it has gathered
+    (`_close_research`): on 2026-12-13 it asked for its 51st call at 08:33, the
+    whole step failed, and the paid run was thrown away; the retry answered on
+    exactly its 50th call. The answer is a complete, schema-valid WorkerResult,
+    not a half-cycle — nothing partial is written. A closing turn that still
+    calls a tool, or still has no valid answer, raises: the cap remains what
+    stops a runaway loop, it no longer costs the reading of a careful one."""
     limits = UsageLimits(
         request_limit=WORKER_REQUEST_LIMIT,
         tool_calls_limit=WORKER_TOOL_CALLS_LIMIT,
@@ -620,8 +629,7 @@ async def run_worker(
     last: Exception | None = None
     for attempt in range(1, WORKER_CALL_ATTEMPTS + 1):
         try:
-            async with asyncio.timeout(WORKER_CALL_BUDGET_SECONDS):
-                result = await agent.run(context, usage_limits=limits)
+            result = await _investigate(agent, context, limits)
             if on_answer is not None:
                 await on_answer(result.output)
             return await _review(agent, result, printed, history)
@@ -642,6 +650,67 @@ async def run_worker(
     raise WorkerCallExhausted(
         f"all {WORKER_CALL_ATTEMPTS} worker calls cut or truncated ({type(last).__name__}: {last})"
     ) from last
+
+
+CLOSING_REQUEST = (
+    "Your research budget is spent: the tool calls you just asked for were not run, "
+    "and no further call will be. Answer now from what you have gathered. Return the "
+    "whole WorkerResult, and say in your reading what you could not check."
+)
+
+
+async def _investigate(
+    agent: Agent[None, WorkerResult], context: str, limits: UsageLimits
+) -> AgentRunResult[WorkerResult]:
+    """The Worker's run with its tools, closed without them if the budget runs out."""
+    with capture_run_messages() as messages:
+        try:
+            async with asyncio.timeout(WORKER_CALL_BUDGET_SECONDS):
+                return await agent.run(context, usage_limits=limits)
+        except UsageLimitExceeded as exc:
+            spent = exc
+    return await _close_research(agent, messages, spent)
+
+
+async def _close_research(
+    agent: Agent[None, WorkerResult],
+    messages: list[ModelMessage],
+    spent: UsageLimitExceeded,
+) -> AgentRunResult[WorkerResult]:
+    """The closing turn of a Worker whose tool budget ran out (see `run_worker`).
+    The calls it asked for last are answered "not run", so the conversation it
+    resumes is well-formed and it knows which questions went unanswered; the
+    turn has no tools and the rewrite's request bound."""
+    unanswered = (
+        [p for p in messages[-1].parts if isinstance(p, ToolCallPart)]
+        if messages and isinstance(messages[-1], ModelResponse)
+        else []
+    )
+    history = list(messages)
+    if unanswered:
+        history.append(
+            ModelRequest(
+                parts=[
+                    ToolReturnPart(
+                        p.tool_name, "not run: budget spent", tool_call_id=p.tool_call_id
+                    )
+                    for p in unanswered
+                ]
+            )
+        )
+    # Logged here, before the turn, so a budget that bites is counted even when
+    # the closing turn fails (CLAUDE.md: "log what spends it").
+    logger.warning(
+        "worker tool budget spent (%s); %d call(s) not run, asking for its answer without tools",
+        spent,
+        len(unanswered),
+    )
+    async with asyncio.timeout(WORKER_CALL_BUDGET_SECONDS):
+        return await agent.run(
+            CLOSING_REQUEST,
+            message_history=history,
+            usage_limits=UsageLimits(request_limit=REWRITE_REQUEST_LIMIT, tool_calls_limit=0),
+        )
 
 
 # ONE rewrite turn, and the tools are not its to use: it edits a reading it has

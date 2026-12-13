@@ -1427,7 +1427,7 @@ async def portfolio_check(portfolio_id: str) -> dict:
 
 PydanticAI agent, model `WORKER_MODEL`, system prompt from ARCHITECTURE,
 skills (markdown files) concatenated into the system context, output type
-`WorkerResult` (schema in ARCHITECTURE). 1-12 tool calls budget — raised from 8 by owner decision 2026-08-06 after the M8b run lost a decision date to it: the Worker asked for a 9th call having checked the books, tickers and invariants it was about to cite, which is thoroughness, not a runaway. The number is per-MODEL, not per-spec (`worker/agent.py`).
+`WorkerResult` (schema in ARCHITECTURE). Tool-call budget `WORKER_TOOL_CALLS_LIMIT` (50 since 2026-11-29; 8 in the original spec, raised 2026-08-06 after the M8b run lost a decision date to a 9th call that was thoroughness, not a runaway). The number is per-MODEL, not per-spec (`worker/agent.py`). A spent budget gets ONE closing turn without tools, to answer from what was gathered (2026-12-13: the 51st call had thrown the paid run away); a closing turn that still calls a tool fails the step.
 
 Skill files (each: purpose, inputs, method, output contract).
 
