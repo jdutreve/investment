@@ -44,7 +44,7 @@ decision 2026-11-29). **Shadow:** `anthropic/claude-opus-5.5`.
 | | confirmed useful | refuted | pending | unmeasurable | already decided |
 |---|---|---|---|---|---|
 | Gemini 4 Neon | 2 | 2 | 2 | 0 | 0 |
-| Opus 5.5 | 1 | 0 | 1 | 1 | 0 |
+| Opus 5.5 | 1 | 0 | 3 | 1 | 0 |
 
 Opus's process idea (flip prices on the coming order) is still awaiting the
 owner's decision and is not counted yet.
@@ -73,13 +73,13 @@ runs; the first was cut at its 51st and lost (fixed in commit 32f0e37).
 - *data*: the same policy-rate lag, with the exact remedy applied (the target
   range, `DFEDTARU`/`DFEDTARL`) → **confirmed useful**. Both models found it
   independently.
-- *new_invariant*: the Fed hiking into a slowdown on a flat curve
-  (`fed_funds.speed > 0`, `growth.speed < 0`, `yield_slope < 0.5`) → equities
-  lag → **pending**, to be filed and measured on the target series at the next
-  seed.
-- *new_invariant*: asset managers dumping yen longs fast
-  (`asset_mgr_yen.speed < -15`) → equities lag, the carry unwind of
-  August 2024 → **pending**, to be filed at the next seed.
+- *new_invariant* `inv-01M9Q9Q6Z5CZDKPZH8N4JPFW2W`: the Fed hiking into a
+  slowdown on a flat curve (`fed_funds.speed > 0`, `growth.speed < 0`,
+  `yield_slope < 0.5`) → equities lag → **pending**, 2/6 at birth, measured on
+  the FOMC target series.
+- *new_invariant* `inv-01M9Q9QCFMXB6QH9ABE19AXJ2E`: asset managers dumping yen
+  longs fast (`asset_mgr_yen.speed < -15`) → equities lag, the carry unwind of
+  August 2024 → **pending**, 1/3 at birth.
 - Did not repeat the FX misdiagnosis. Its own book: a quarter from cash into
   IEF (SHY 50 · IEF 25 · TIP 5 · cash 20), on the high real yield.
 
