@@ -262,11 +262,13 @@ async def handle_portfolio(request: web.Request) -> web.Response:
     # The Worker's book has weeks of record; what its allocation in force would
     # have returned held unchanged is shown beside it, as a simulation (owner,
     # 2026-12-13). None for every other portfolio, whose record is its own.
-    simulated = (
-        await worker_book.held_unchanged(runtime.db, portfolio[0]["allocation"])
-        if portfolio_id == worker_book.PORTFOLIO_ID
-        else None
-    )
+    simulated: dict[str, Any] | None = None
+    if portfolio_id == worker_book.PORTFOLIO_ID:
+        allocation = portfolio[0]["allocation"]
+        simulated = {
+            "returns": await worker_book.held_unchanged(runtime.db, allocation),
+            "indicators": await worker_book.held_unchanged_indicators(runtime.db, allocation),
+        }
     return json_response(
         {
             "portfolio": portfolio[0],

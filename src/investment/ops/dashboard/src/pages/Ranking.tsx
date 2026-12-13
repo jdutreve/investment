@@ -83,7 +83,13 @@ const COLUMNS: Column[] = [
         {row.base_allocation ? (
           <>
             <span className="cell-sub">base {allocation(row.base_allocation)}</span>
-            <span className="cell-sub">filtered {allocation(row.allocation)}</span>
+            {allocation(row.allocation) === allocation(row.base_allocation) ? (
+              <span className="cell-sub">filter: nothing moved, holds its base</span>
+            ) : (
+              <span className="cell-sub filter-active">
+                filter active → holds {allocation(row.allocation)}
+              </span>
+            )}
           </>
         ) : (
           <span className="cell-sub">{allocation(row.allocation)}</span>

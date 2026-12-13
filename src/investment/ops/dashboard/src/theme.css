@@ -689,6 +689,12 @@ a {
   font-size: 11.5px;
   color: var(--ink-muted);
 }
+/* The trend filter moved part of the base book this month (ADR-018): bold and
+ * in the warn hue, and said in words ("filter active"), never by hue alone. */
+.data-table td .cell-sub.filter-active {
+  color: var(--status-warn);
+  font-weight: 600;
+}
 .order-table td:first-child {
   white-space: normal;
 }

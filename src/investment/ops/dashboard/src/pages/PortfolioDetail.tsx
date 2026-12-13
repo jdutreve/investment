@@ -109,7 +109,18 @@ export function PortfolioDetail() {
   // what the filter made of it, beside that base.
   const base = (snap?.base_allocation ?? null) as Record<string, number> | null;
   const allocation = (base ? snap?.allocation : p.allocation ?? {}) as Record<string, number>;
-  const simulated = data.held_unchanged;
+  const simulated = data.held_unchanged?.returns ?? null;
+  // A record under 3 years has none of the ranking's indicators; the Worker's
+  // book shows its allocation's simulated ones instead, labelled as such.
+  const sim = data.held_unchanged?.indicators ?? {};
+  const SIM = "simulated: allocation held 3y";
+  const navs = data.nav.map((point) => point.nav).filter((v): v is number => v != null);
+  const [first, last] = [navs[0], navs[navs.length - 1]];
+  const sinceInception = navs.length > 1 && first && last ? last / first - 1 : null;
+  const indicator = (real: unknown, key: string) =>
+    real == null && sim[key] != null
+      ? { value: num(sim[key]), sub: SIM }
+      : { value: num(real), sub: undefined };
   const inception = data.nav[0]?.ts?.slice(0, 10);
 
   return (
@@ -132,14 +143,22 @@ export function PortfolioDetail() {
         {/* 3y, not 1y — matched to the 756-trading-day (3y) rolling window
             Sortino/Sharpe/Calmar/Max DD share (CLAUDE.md; owner, 2026-08-15).
             1y rides along as recency context, not as a competing headline. */}
-        <Tile
-          label="3y return"
-          value={pct(snap?.return_3y ?? p.return_3y)}
-          sub={`1y ${pct(snap?.return_1y ?? p.return_1y)}`}
-        />
-        <Tile label="Sortino" value={num(snap?.sortino_rolling ?? p.sortino_rolling)} />
-        <Tile label="Sharpe" value={num(snap?.sharpe_rolling ?? p.sharpe_rolling)} />
-        <Tile label="Calmar" value={num(snap?.calmar_rolling ?? p.calmar_rolling)} />
+        {(snap?.return_3y ?? p.return_3y) == null && simulated?.["3y"] != null ? (
+          <Tile
+            label="3y return"
+            value={pct(simulated["3y"])}
+            sub={`${SIM} · its record ${pct(sinceInception)} since ${inception ?? "—"}`}
+          />
+        ) : (
+          <Tile
+            label="3y return"
+            value={pct(snap?.return_3y ?? p.return_3y)}
+            sub={`1y ${pct(snap?.return_1y ?? p.return_1y)}`}
+          />
+        )}
+        <Tile label="Sortino" {...indicator(snap?.sortino_rolling ?? p.sortino_rolling, "sortino")} />
+        <Tile label="Sharpe" {...indicator(snap?.sharpe_rolling ?? p.sharpe_rolling, "sharpe")} />
+        <Tile label="Calmar" {...indicator(snap?.calmar_rolling ?? p.calmar_rolling, "calmar")} />
         <Tile label="Max drawdown" value={pct(snap?.max_drawdown ?? p.max_drawdown)} />
         <Tile label="Volatility" value={pct(snap?.volatility ?? p.volatility, false)} />
         <Tile label="NAV" value={nav(snap?.nav)} sub={inception ? `since ${inception}` : undefined} />

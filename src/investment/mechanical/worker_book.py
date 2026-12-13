@@ -182,6 +182,31 @@ async def held_unchanged(db: InvestmentDB, allocation: Mapping[str, float]) -> d
     return out
 
 
+async def held_unchanged_indicators(
+    db: InvestmentDB, allocation: Mapping[str, float]
+) -> dict[str, float]:
+    """The ranking's indicators of the same simulation, on the pinned 756-day
+    window (owner, 2026-12-13: the book's page showed n/a where its record is
+    too short to have them). A simulation, like `held_unchanged`."""
+    if not allocation:
+        return {}
+    nav = await ratios.allocation_nav(db, allocation, ratios.TRADING_COST_BPS)
+    if len(nav) < 2:
+        return {}
+    window = ROLLING_WINDOW_DAYS
+    returns = ratios.daily_returns(nav)
+    rf = await ratios.load_rf_daily(db)
+    drawdown = ratios.rolling_max_drawdown(nav, window)
+    values = {
+        "sortino": ratios.rolling_sortino(returns, rf, window).iloc[-1],
+        "sharpe": ratios.rolling_sharpe(returns, rf, window).iloc[-1],
+        "calmar": ratios.rolling_calmar(nav, drawdown, window).iloc[-1],
+        "max_drawdown": drawdown.iloc[-1],
+        "volatility": ratios.rolling_volatility(returns, window).iloc[-1],
+    }
+    return {k: float(v) for k, v in values.items() if pd.notna(v)}
+
+
 async def _trading_since_inception(
     db: InvestmentDB, targets: dict[pd.Timestamp, dict[str, float]]
 ) -> dict[str, float]:

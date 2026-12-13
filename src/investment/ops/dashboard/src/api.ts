@@ -208,7 +208,10 @@ export interface PortfolioPayload {
   nav: NavPoint[];
   /** The Worker's book only: its allocation in force held unchanged over
    * 3m..5y — a simulation, not its record. Null for every other portfolio. */
-  held_unchanged: Record<string, number> | null;
+  held_unchanged: {
+    returns: Record<string, number>;
+    indicators: Record<string, number>;
+  } | null;
 }
 
 export interface StackDecision {
