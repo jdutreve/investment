@@ -44,10 +44,10 @@ decision 2026-11-29). **Shadow:** `anthropic/claude-opus-5.5`.
 | | confirmed useful | refuted | pending | unmeasurable | already decided |
 |---|---|---|---|---|---|
 | Gemini 4 Neon | 2 | 2 | 2 | 0 | 0 |
-| Opus 5.5 | 1 | 0 | 3 | 1 | 0 |
+| Opus 5.5 | 2 | 0 | 3 | 1 | 0 |
 
-Opus's process idea (flip prices on the coming order) is still awaiting the
-owner's decision and is not counted yet.
+Opus's process idea of 2026-12-06 (flip prices on the coming order) was applied
+by the owner on 2026-12-13 and counts as confirmed useful.
 
 ## Week of 2026-12-13
 
@@ -122,8 +122,9 @@ Same context (`PlannerContextEvent 01M954JY93X3H8Y8KXCXPDF15Q`). Opus: 195 s,
   not favour equities → **unmeasurable as written**. Its condition names
   `DGS10`, which is not a signal of the invariant language. Production would
   have demoted it to a reference note.
-- *process*: print each sleeve's flip price beside the coming order → awaiting
-  the owner's decision.
+- *process*: print each sleeve's flip price beside the coming order →
+  **confirmed useful**, applied 2026-12-13 as a move from the latest close (the
+  stored levels are spliced histories, not broker quotes).
 - Did not see the frozen FX series. Left its own book unchanged (fees against
   no visible edge).
 

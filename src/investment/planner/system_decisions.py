@@ -218,6 +218,30 @@ DECISIONS: tuple[SystemDecision, ...] = (
             "releases from reading as a frozen feed."
         ),
     ),
+    SystemDecision(
+        decided_on=date(2026, 12, 13),
+        innovation_ids=("inn-01M8K77BVDXWV5NPSQXDPKDCEM",),
+        outcome="refused",
+        idea="institutional volatility positioning as a new data series",
+        reason=(
+            "no data to add: the VIX futures positioning of asset managers and leveraged "
+            "funds (COT_VX_AM, COT_VX_LF) is already in the database. File the divergence "
+            "as an invariant and the engine measures it."
+        ),
+    ),
+    SystemDecision(
+        decided_on=date(2026, 12, 13),
+        # A shadow Worker's idea of 2026-12-06 (docs/WORKER_COMPETITION.md), never
+        # filed in this database, so it has no innovation id.
+        innovation_ids=(),
+        outcome="applied",
+        idea="the close that flips each sleeve, beside the provisional order",
+        reason=(
+            "the digest now prints, under a provisional order, how far the next close of "
+            "each sleeve the order can move must go to cross each trend line, as a move "
+            "from the latest close."
+        ),
+    ),
 )
 
 

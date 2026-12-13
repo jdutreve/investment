@@ -46,9 +46,12 @@ from investment.mechanical.market_signal import (
     CREDIT_SPREAD,
     MA_WINDOWS,
     STACK_PORTFOLIO_ID,
+    TREND_HAVEN,
+    TREND_SLEEVES,
     YIELD_SLOPE,
     apply_trend_overlay,
     coming_decision,
+    flip_points,
     load_series,
 )
 from investment.mechanical.metals import Cycle, Metals, load_metals
@@ -397,6 +400,19 @@ def _coming_order_lines(coming: dict[str, Any] | None, decision: dict[str, Any])
     lines = [
         f"   ⏭ Next order, decision of {coming['decision_date']}: {status}: {order} — {change}"
     ]
+    if coming.get("flip_points"):
+        lines.append(
+            "      A trend line is crossed if the next close moves: "
+            + " · ".join(
+                f"{ticker} "
+                + ", ".join(
+                    f"{w}d {pct:+.1%}"
+                    for w, pct in zip(MA_WINDOWS, moves, strict=True)
+                    if pct is not None
+                )
+                for ticker, moves in coming["flip_points"].items()
+            )
+        )
     if coming.get("pending_book"):
         pending = coming.get("pending_target")
         holds = (
@@ -1163,6 +1179,12 @@ async def _coming_order(db: InvestmentDB, today: date) -> dict[str, Any] | None:
     if coming is None:
         return None
     d = coming.decision
+    # The sleeves the coming order can move: those of the held and the pending
+    # books that the overlay checks, and the haven whose own read sends it to cash.
+    books = (BOOKS.get(str(d.held), {}), BOOKS.get(str(d.pending), {}))
+    checked = [
+        t for t in (*TREND_SLEEVES, TREND_HAVEN) if t == TREND_HAVEN or any(t in b for b in books)
+    ]
     return {
         "decision_date": str(d.date.date()),
         "fixed": coming.fixed,
@@ -1181,6 +1203,7 @@ async def _coming_order(db: InvestmentDB, today: date) -> dict[str, Any] | None:
             if d.pending in BOOKS
             else None
         ),
+        "flip_points": {} if coming.fixed else flip_points(series.prices, checked),
     }
 
 

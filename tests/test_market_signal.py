@@ -14,7 +14,13 @@ import pytest
 from investment.db.seed_data import PORTFOLIOS
 from investment.mechanical import market_signal
 from investment.mechanical.gates import Caps
-from investment.mechanical.market_signal import apply_trend_overlay, build_targets, classify_regime
+from investment.mechanical.market_signal import (
+    MA_WINDOWS,
+    apply_trend_overlay,
+    build_targets,
+    classify_regime,
+    flip_points,
+)
 
 # The book keys are deliberately verbose (ADR-007 third addendum: the Worker is
 # an LLM that reads them as semantic context). Aliased here so assertions stay
@@ -1011,3 +1017,25 @@ def test_a_steep_curve_the_slope_is_collapsing_out_of_reads_as_flat() -> None:
         )
     finally:
         market_signal.SLOPE_SPEED_VETO = saved
+
+
+def test_a_flip_point_is_the_close_that_lands_exactly_on_its_line() -> None:
+    """The close on a `w`-day line is the mean of the `w - 1` closes before it,
+    given as a move from the latest close (Opus's idea, owner 2026-12-13)."""
+    days = pd.bdate_range("2020-01-01", periods=max(MA_WINDOWS) + 10)
+    closes = pd.Series([100.0 + i % 7 for i in range(len(days))], index=days)
+
+    moves = flip_points({"SPY": closes}, ["SPY", "GLD"])["SPY"]
+
+    for window, move in zip(MA_WINDOWS, moves, strict=True):
+        assert move is not None
+        flip = closes.iloc[-1] * (1 + move)
+        landed = pd.concat([closes, pd.Series([flip], index=[days[-1] + pd.offsets.BDay(1)])])
+        assert landed.iloc[-window:].mean() == pytest.approx(flip)
+
+
+def test_a_line_not_yet_warmed_up_has_no_flip_point() -> None:
+    days = pd.bdate_range("2026-01-01", periods=min(MA_WINDOWS))
+    moves = flip_points({"SPY": pd.Series(100.0, index=days)}, ["SPY"])["SPY"]
+    assert moves[0] == pytest.approx(0.0)
+    assert moves[-1] is None

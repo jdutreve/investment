@@ -2006,6 +2006,32 @@ def latest_trend_reads(series: StackSeries) -> tuple[pd.Timestamp, dict[str, Tre
     return t, reads
 
 
+def flip_points(
+    prices: Mapping[str, pd.Series], tickers: Sequence[str]
+) -> dict[str, tuple[float | None, ...]]:
+    """For each ticker, one per `MA_WINDOWS` line: how far the NEXT close must
+    move from the latest one, as a fraction, to sit exactly on that line.
+
+    Opus's process idea of 2026-12-06 (owner, 2026-12-13): the provisional order
+    is read on the latest close, and the owner, who places it by hand, needs to
+    know how far the month-end close may move before it changes. The line a
+    close is compared with includes that close, so the price on a `w`-day line
+    is the mean of the `w - 1` closes before it. A fraction, not a price: the
+    stored levels are spliced histories (IEF reads near 500), not the quote a
+    broker shows. None before a line has warmed up."""
+    points: dict[str, tuple[float | None, ...]] = {}
+    for ticker in tickers:
+        if ticker not in prices or prices[ticker].dropna().empty:
+            continue
+        closes = prices[ticker].dropna()
+        last = float(closes.iloc[-1])
+        points[ticker] = tuple(
+            float(closes.iloc[-(w - 1) :].mean()) / last - 1.0 if len(closes) >= w - 1 else None
+            for w in MA_WINDOWS
+        )
+    return points
+
+
 def latest_signal_reads(series: StackSeries) -> dict[str, dict[str, float | None]]:
     """CREDIT_SPREAD and YIELD_SLOPE at the same latest calendar date
     `latest_trend_reads` uses — the signals half of the dashboard's
