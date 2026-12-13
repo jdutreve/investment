@@ -17,6 +17,7 @@ Two halves, both mechanical:
 
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
@@ -156,7 +157,29 @@ async def book_context(db: InvestmentDB) -> dict[str, Any]:
         "universe": await book_universe(db),
         "since_inception": returns,
         "trading": trading,
+        "held_unchanged": await _held_unchanged(db, allocation),
     }
+
+
+async def _held_unchanged(db: InvestmentDB, allocation: Mapping[str, float]) -> dict[str, float]:
+    """What the allocation in force would have returned, held unchanged, over the
+    ranking's calendar windows (3m to 5y), net of ADR-010's cost — the owner's
+    request of 2026-12-13, since the book's own record is weeks long.
+
+    A SIMULATION OF TODAY'S CHOICE, NOT THE BOOK'S RECORD. It says nothing of the
+    Worker's past decisions, which ADR-016 refuses to backfill, and it is never
+    written to the book's NAV or to the ranking."""
+    if not allocation:
+        return {}
+    nav = await ratios.allocation_nav(db, allocation, ratios.TRADING_COST_BPS)
+    if nav.empty:
+        return {}
+    out: dict[str, float] = {}
+    for field, days in ratios.RETURN_WINDOWS_DAYS.items():
+        value = ratios.cumulative_return(nav, nav.index[-1], days)
+        if value is not None:
+            out[field.removeprefix("return_")] = value
+    return out
 
 
 async def _trading_since_inception(
@@ -203,6 +226,13 @@ def describe_book(book: dict[str, Any]) -> list[str]:
     else:
         parts = ", ".join(f"{pid} {r:+.1%}" for pid, r in book["since_inception"].items())
         lines.append(f"  Since {book['inception']}: {parts}")
+    held = book.get("held_unchanged") or {}
+    if held:
+        parts = ", ".join(f"{w} {r:+.1%}" for w, r in held.items())
+        lines.append(
+            f"  Your allocation in force, had it been held unchanged (a simulation, not your "
+            f"record): {parts}"
+        )
     trading = book.get("trading") or {}
     if trading:
         lines.append(

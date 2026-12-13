@@ -413,12 +413,19 @@ async def backfill_nav(
     ALL_WEATHER_ID`) must be backfilled BEFORE any real portfolio so
     `vs_benchmark` can read it back — enforced by caller ordering
     (`seed._seed_portfolio_nav`), not here."""
+    nav = await allocation_nav(db, allocation, cost_bps)
+    return await persist_nav(db, portfolio_id, nav, window)
+
+
+async def allocation_nav(
+    db: InvestmentDB, allocation: Mapping[str, float], cost_bps: float
+) -> pd.Series:
+    """The NAV of `allocation` held at constant weights (`synthesize_nav`), on
+    the stored prices in dollars."""
     weights = _normalize_weights(allocation)
     non_cash = [t for t in weights if t != CASH_TICKER]
     prices = {t: await load_price_usd(db, t) for t in non_cash}
-    rf = await _rf_daily_series(db)
-    nav = synthesize_nav(weights, prices, rf, cost_bps)
-    return await persist_nav(db, portfolio_id, nav, window)
+    return synthesize_nav(weights, prices, await _rf_daily_series(db), cost_bps)
 
 
 _ANNUALIZED_RATIOS = ["sharpe_rolling", "sortino_rolling", "calmar_rolling"]

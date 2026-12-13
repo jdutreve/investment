@@ -663,6 +663,12 @@ def worker_book_lines(book: dict[str, Any] | None) -> list[str]:
         lines.append(f"   Since {book['inception']}: {parts}")
     else:
         lines.append("   No session measured yet: its return starts with the next close.")
+    held_unchanged = book.get("held_unchanged") or {}
+    if held_unchanged:
+        parts = " · ".join(f"{w} {pct(r, signed=True)}" for w, r in held_unchanged.items())
+        lines.append(
+            f"   Today's allocation held unchanged (a simulation, not its record): {parts}"
+        )
     trading = book.get("trading") or {}
     if trading:
         lines.append(

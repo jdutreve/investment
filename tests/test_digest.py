@@ -583,6 +583,7 @@ def test_the_worker_book_is_shown_with_its_return_since_inception() -> None:
         "universe": ["IEF", "SHY"],
         "since_inception": {"worker-portfolio": 0.004, "ms-stack": -0.002, "spy-USD": 0.011},
         "trading": {"changes": 1.0, "turnover": 1.3, "fees": 0.00061},
+        "held_unchanged": {"3m": 0.0096, "1y": 0.0264, "3y": 0.1272},
     }
     text = _digest(
         worker_book=book,
@@ -592,6 +593,10 @@ def test_the_worker_book_is_shown_with_its_return_since_inception() -> None:
     assert "Holds SHY 45 | cash 30 | IEF 25; first allocation in force 2026-11-20" in text
     assert "Since 2026-11-20: worker-portfolio +0.4% · ms-stack -0.2% · spy-USD +1.1%" in text
     assert "1 change(s) after the first, 130% of the book turned over, fees 6.1 bps" in text
+    assert (
+        "Today's allocation held unchanged (a simulation, not its record): "
+        "3m +1.0% · 1y +2.6% · 3y +12.7%"
+    ) in text
 
     unmeasured = _digest(worker_book={**book, "since_inception": {}, "trading": {}})
     assert "No session measured yet" in unmeasured
