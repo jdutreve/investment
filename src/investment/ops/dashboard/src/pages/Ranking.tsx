@@ -228,7 +228,7 @@ export function Ranking() {
         <div className="card">
           <div className="table-wrap">
             <div className="table-scroll sticky-head">
-            <table className="data-table">
+            <table className="data-table ranking-table">
               <thead>
                 <tr>
                   <th
@@ -268,7 +268,7 @@ export function Ranking() {
                       <td
                         key={c.key}
                         className={[
-                          c.numeric === false ? "" : "num",
+                          c.numeric === false ? "portfolio-cell" : "num",
                           c.muted ? "muted" : "",
                           c.signed ? signClass(row[c.key]) : "",
                         ]

@@ -75,7 +75,8 @@ export function allocation(value: unknown): string {
   const held = Object.entries(value as Record<string, number>)
     .filter(([, w]) => isNum(w) && w > 0)
     .sort(([, a], [, b]) => b - a);
-  return held.map(([ticker, w]) => `${ticker} ${Math.round(w * 10) / 10}`).join(" / ") || NA;
+  // A non-breaking space keeps "SPY 30" whole when a narrow cell wraps the list.
+  return held.map(([ticker, w]) => `${ticker}\u00a0${Math.round(w * 10) / 10}`).join(" / ") || NA;
 }
 
 export function date(value: unknown): string {

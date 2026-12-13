@@ -807,6 +807,22 @@ details.reading p {
 .assets-table th {
   white-space: normal;
 }
+.ranking-table th {
+  /* "3y return" on two lines rather than a scrollbar. */
+  white-space: normal;
+}
+.ranking-table th,
+.ranking-table td {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.data-table td.portfolio-cell {
+  /* The ranking's Portfolio column: its base and filter lines wrap instead of
+     widening the table past its card (owner, 2026-12-13: no horizontal
+     scrollbar). The minimum keeps a short allocation on one line. */
+  white-space: normal;
+  min-width: 180px;
+}
 .data-table td.clip {
   max-width: 460px;
   white-space: nowrap;
