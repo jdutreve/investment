@@ -105,7 +105,11 @@ export function PortfolioDetail() {
 
   const p: Row = data.portfolio;
   const snap = data.latest_snapshot;
-  const allocation = (p.allocation ?? {}) as Record<string, number>;
+  // ADR-018: a filtered portfolio stores its base book; the snapshot holds
+  // what the filter made of it, beside that base.
+  const base = (snap?.base_allocation ?? null) as Record<string, number> | null;
+  const allocation = (base ? snap?.allocation : p.allocation ?? {}) as Record<string, number>;
+  const simulated = data.held_unchanged;
   const inception = data.nav[0]?.ts?.slice(0, 10);
 
   return (
@@ -154,12 +158,32 @@ export function PortfolioDetail() {
           </div>
         </div>
         <div className="card">
-          <h2>Allocation</h2>
+          <h2>{base ? `Held under the trend filter (${String(snap?.date)})` : "Allocation"}</h2>
           {Object.keys(allocation).length ? (
             <AllocationTable allocation={allocation} />
           ) : (
             <div className="empty">No allocation recorded.</div>
           )}
+          {base ? (
+            <>
+              <h2 style={{ marginTop: 14 }}>Base book</h2>
+              <AllocationTable allocation={base} />
+            </>
+          ) : null}
+          {simulated && Object.keys(simulated).length ? (
+            <>
+              <h2 style={{ marginTop: 14 }}>This allocation held unchanged</h2>
+              <div className="grid cols-4">
+                {Object.entries(simulated).map(([window, value]) => (
+                  <Tile key={window} label={window} value={pct(value)} />
+                ))}
+              </div>
+              <div className="paper-note">
+                A simulation of the allocation in force, kept at constant weights over each
+                window, 23 bps per order — not the record of the Worker&apos;s past choices.
+              </div>
+            </>
+          ) : null}
         </div>
       </div>
 

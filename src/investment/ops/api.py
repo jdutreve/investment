@@ -54,6 +54,7 @@ from aiohttp import web
 from investment.db.seed_data import BENCHMARK_PORTFOLIOS
 from investment.db.sqlite import InvestmentDB
 from investment.market_signal_cycle import HISTORY_START
+from investment.mechanical import worker_book
 from investment.mechanical.macro_reading import macro_reading
 from investment.mechanical.market_signal import (
     BOOK_PORTFOLIO_IDS,
@@ -258,12 +259,21 @@ async def handle_portfolio(request: web.Request) -> web.Response:
         "LIMIT 12",
         p=portfolio_id,
     )
+    # The Worker's book has weeks of record; what its allocation in force would
+    # have returned held unchanged is shown beside it, as a simulation (owner,
+    # 2026-12-13). None for every other portfolio, whose record is its own.
+    simulated = (
+        await worker_book.held_unchanged(runtime.db, portfolio[0]["allocation"])
+        if portfolio_id == worker_book.PORTFOLIO_ID
+        else None
+    )
     return json_response(
         {
             "portfolio": portfolio[0],
             "latest_snapshot": snapshots[0] if snapshots else None,
             "recent_snapshots": snapshots,
             "nav": await _nav_series(runtime.db, portfolio_id),
+            "held_unchanged": simulated,
         }
     )
 

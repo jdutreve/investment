@@ -67,15 +67,12 @@ def filtered_targets(
     return targets
 
 
-def filtered_nav(
-    book: Mapping[str, float],
-    prices: Mapping[str, pd.Series],
-    rf: pd.Series,
-    cost_bps: float,
-) -> pd.Series:
-    """The filtered portfolio's NAV, from the first session every sleeve and the
-    haven are priced with their longest average warm. Empty when that never
-    happens."""
+def _schedule(
+    book: Mapping[str, float], prices: Mapping[str, pd.Series]
+) -> tuple[pd.DatetimeIndex, dict[pd.Timestamp, Mapping[str, float]]] | None:
+    """The filtered portfolio's calendar, from the first session every sleeve
+    and the haven are priced with their longest average warm, and the targets
+    as executed on it. None when that session never comes."""
     tickers = sorted({*book, TREND_HAVEN} - {CASH})
     moving_averages = {
         w: {k: prices[k].rolling(w, min_periods=w).mean().shift(1) for k in tickers}
@@ -85,16 +82,44 @@ def filtered_nav(
     calendar = book_nav.priced_calendar(prices, tickers)
     longest = moving_averages[max(MA_WINDOWS)]
     if calendar.empty or any(longest[k].dropna().empty for k in tickers):
-        return pd.Series(dtype=float)
+        return None
     warm = max(longest[k].dropna().index[0] for k in tickers)
     calendar = calendar[calendar >= warm]
     if calendar.empty:
-        return pd.Series(dtype=float)
+        return None
     dates = book_nav.decision_dates(calendar, calendar[0].date(), calendar[-1].date(), "monthly")
     targets = filtered_targets(book, dates, decision_prices, moving_averages)
-    executed = book_nav.executed_targets(targets, calendar)
+    return calendar, book_nav.executed_targets(targets, calendar)
+
+
+def filtered_nav(
+    book: Mapping[str, float],
+    prices: Mapping[str, pd.Series],
+    rf: pd.Series,
+    cost_bps: float,
+) -> pd.Series:
+    """The filtered portfolio's NAV over `_schedule`'s calendar. Empty when the
+    averages never warm up."""
+    schedule = _schedule(book, prices)
+    if schedule is None:
+        return pd.Series(dtype=float)
+    calendar, executed = schedule
     nav, _ = book_nav.shadow_book_nav(executed, prices, rf, cost_bps, calendar)
     return nav.dropna()
+
+
+async def _prices(db: InvestmentDB, book: Mapping[str, float]) -> dict[str, pd.Series]:
+    return {k: await ratios.load_price_usd(db, k) for k in {*book, TREND_HAVEN} - {CASH}}
+
+
+async def held_allocation(db: InvestmentDB, book: Mapping[str, float]) -> dict[str, float]:
+    """What `book` holds under the filter at the latest priced session: the
+    target in force, executed. The book itself when the averages never warm."""
+    schedule = _schedule({k: float(v) for k, v in book.items()}, await _prices(db, book))
+    if schedule is None or not schedule[1]:
+        return dict(book)
+    _, executed = schedule
+    return dict(executed[max(executed)])
 
 
 async def backfill_filtered_nav(
@@ -107,7 +132,7 @@ async def backfill_filtered_nav(
     """Build and persist a filtered portfolio's NAV — the counterpart of
     `ratios.backfill_nav` for a static book, and called where it is."""
     book = {k: float(v) for k, v in allocation.items()}
-    prices = {k: await ratios.load_price_usd(db, k) for k in {*book, TREND_HAVEN} - {CASH}}
+    prices = await _prices(db, book)
     rf = await ratios.load_rf_daily(db)
     nav = filtered_nav(book, prices, rf, cost_bps)
     return await ratios.persist_nav(db, portfolio_id, nav, window)

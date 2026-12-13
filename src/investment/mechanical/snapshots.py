@@ -13,10 +13,12 @@ import json
 from datetime import date
 from typing import Any
 
-from investment.db.seed_data import SYSTEM_THRESHOLDS
+from investment import market_signal_cycle
+from investment.db.seed_data import SYSTEM_THRESHOLDS, TREND_FILTERED_PORTFOLIOS
 from investment.db.sqlite import InvestmentDB
 from investment.market.liquidity import liquidity_state
 from investment.market.regime import FRAMEWORK_ID
+from investment.mechanical import market_signal, trend_filter
 from investment.mechanical.gates import Caps, drawdown_ok, effective_caps
 
 # A portfolio is COMPARABLE once its record fills the window every indicator is
@@ -52,6 +54,10 @@ class ValuationRow:
     return_5y: float | None
     # Days of NAV on record as of the ranking (`is_comparable`).
     observations: int
+    # The book a filter or a signal reads to decide `allocation`, which is then
+    # what the portfolio HOLDS (ADR-018, `_with_base_books`). None when the
+    # portfolio holds its book as it is.
+    base_allocation: dict[str, float] | None = None
     # The paper series' latest level. Read from `portfolio_nav` rather than from
     # the `portfolio` row, which carries the rolling INDICATORS but no level —
     # UC6 writes the ratios there, the NAV stays in its time series.
@@ -321,6 +327,30 @@ async def _valuation_rows(db: InvestmentDB) -> list[ValuationRow]:
     ]
 
 
+FILTER_HOLDS = TREND_FILTERED_PORTFOLIOS | {market_signal.TREND_BASELINE_PORTFOLIO_ID}
+
+
+async def _with_base_books(db: InvestmentDB, rows: list[ValuationRow]) -> list[ValuationRow]:
+    """Each row's allocation as HELD, with the book it was decided from beside
+    it (owner, 2026-12-13: "show the base and the filter for each portfolio").
+
+    A trend-filtered portfolio and the control arm store their BASE book and
+    hold what the filter makes of it this month; the stack stores what it holds
+    and reads its book in force from its last decision. Every other portfolio
+    holds its book as it is."""
+    out: list[ValuationRow] = []
+    for row in rows:
+        if row.portfolio_id in FILTER_HOLDS:
+            held = await trend_filter.held_allocation(db, row.allocation)
+            row = dataclasses.replace(row, allocation=held, base_allocation=row.allocation)
+        elif row.portfolio_id == market_signal.STACK_PORTFOLIO_ID:
+            row = dataclasses.replace(
+                row, base_allocation=await market_signal_cycle.book_in_force(db)
+            )
+        out.append(row)
+    return out
+
+
 def _row_trace(ranked: RankedRow, tiebreak_window: float, user_caps: dict[str, Any] | None) -> str:
     """This ROW's trace — the mandatory `trace` (CLAUDE.md) written per row
     rather than one generic sentence copied across the batch.
@@ -364,7 +394,7 @@ async def build_snapshot(
     The `user_profile` read is what arms the drawdown flag; without a profile
     row the ranking still runs and simply asserts no breach."""
     snapshot_date = snapshot_date or date.today()
-    valuation_rows = await _valuation_rows(db)
+    valuation_rows = await _with_base_books(db, await _valuation_rows(db))
     if not valuation_rows:
         return []
     profile = await db.query(
@@ -419,11 +449,11 @@ async def build_snapshot(
                 " primary_strategy_id, allocation, rank, sharpe_rolling, sortino_rolling, "
                 " calmar_rolling, max_drawdown, nav, volatility, cagr, return_3m, return_6m, "
                 " return_1y, return_3y, return_5y, market_context, "
-                " breaches_drawdown_rule, trace) "
+                " breaches_drawdown_rule, base_allocation, trace) "
                 "VALUES (:date, :portfolio_id, :framework_id, "
                 " :designed_regime_type_id, :primary_strategy_id, :allocation, :rank, :sharpe, "
                 " :sortino, :calmar, :mdd, :nav, :vol, :cagr, :r3m, :r6m, :r1y, :r3y, :r5y, "
-                " :context, :breaches, :trace)",
+                " :context, :breaches, :base, :trace)",
                 date=snapshot_date.isoformat(),
                 portfolio_id=row.portfolio_id,
                 framework_id=row.framework_id,
@@ -445,6 +475,7 @@ async def build_snapshot(
                 r5y=row.return_5y,
                 context=json.dumps(context),
                 breaches=rr.breaches_drawdown_rule,
+                base=json.dumps(row.base_allocation) if row.base_allocation else None,
                 trace=_row_trace(rr, tiebreak_window, user_caps),
             )
 

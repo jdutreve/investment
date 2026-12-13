@@ -520,7 +520,12 @@ CREATE TABLE IF NOT EXISTS portfolio_weekly_snapshot (
   framework_id            TEXT NOT NULL,
   designed_regime_type_id TEXT,
   primary_strategy_id     TEXT,
-  allocation              TEXT NOT NULL,     -- JSON map
+  allocation              TEXT NOT NULL,     -- JSON map: what it HELD on this date
+  -- The book a filter or a signal reads to decide `allocation` (ADR-018): the
+  -- seeded book of a trend-filtered portfolio, the frozen book of the control
+  -- arm, the stack's book in force. NULL when the portfolio holds its book as
+  -- it is. NULL on every row older than the column.
+  base_allocation         TEXT,              -- JSON map
   rank                    INTEGER NOT NULL,
   sharpe_rolling          REAL,
   sortino_rolling         REAL,
@@ -892,6 +897,9 @@ ADDED_COLUMNS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     # The statement a note was factored into (writeback/literature.py). NULL on
     # every pre-existing row: nothing was factored before.
     ("invariant", "factored_into", "TEXT", ()),
+    # The base book beside what a filtered portfolio held (ADR-018, owner
+    # 2026-12-13: "show the base and the filter for each portfolio").
+    ("portfolio_weekly_snapshot", "base_allocation", "TEXT", ()),
 )
 
 # Indexes on columns that RENAMED_COLUMNS / ADDED_COLUMNS bring to an existing

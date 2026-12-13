@@ -157,11 +157,11 @@ async def book_context(db: InvestmentDB) -> dict[str, Any]:
         "universe": await book_universe(db),
         "since_inception": returns,
         "trading": trading,
-        "held_unchanged": await _held_unchanged(db, allocation),
+        "held_unchanged": await held_unchanged(db, allocation),
     }
 
 
-async def _held_unchanged(db: InvestmentDB, allocation: Mapping[str, float]) -> dict[str, float]:
+async def held_unchanged(db: InvestmentDB, allocation: Mapping[str, float]) -> dict[str, float]:
     """What the allocation in force would have returned, held unchanged, over the
     ranking's calendar windows (3m to 5y), net of ADR-010's cost — the owner's
     request of 2026-12-13, since the book's own record is weeks long.

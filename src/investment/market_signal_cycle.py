@@ -203,15 +203,28 @@ async def last_decision_date(db: InvestmentDB) -> str | None:
     idempotency key. Read off the EventLog, whose monotonic ULID id IS the
     append order (CLAUDE.md "EventLog"), so `ORDER BY id DESC LIMIT 1` is the
     latest by construction and needs no tie-break on `event_date`."""
+    payload = await _last_decision_payload(db)
+    decision_date = payload.get("decision_date") if payload else None
+    return str(decision_date) if decision_date else None
+
+
+async def _last_decision_payload(db: InvestmentDB) -> dict[str, Any] | None:
     rows = await db.query(
         "SELECT payload FROM event_log WHERE type = :t ORDER BY id DESC LIMIT 1",
         t=MARKET_SIGNAL_EVENT,
     )
-    if not rows:
+    return json.loads(str(rows[0]["payload"])) if rows else None
+
+
+async def book_in_force(db: InvestmentDB) -> dict[str, float] | None:
+    """The allocation of the book the stack is in, before the trend overlay —
+    the base the ranking shows beside what the stack holds (ADR-018)."""
+    payload = await _last_decision_payload(db)
+    book_id = payload.get("held_book_portfolio_id") if payload else None
+    if not book_id:
         return None
-    payload = json.loads(str(rows[0]["payload"]))
-    decision_date = payload.get("decision_date")
-    return str(decision_date) if decision_date else None
+    rows = await db.query("SELECT allocation FROM portfolio WHERE id = :id", id=book_id)
+    return json.loads(str(rows[0]["allocation"])) if rows else None
 
 
 async def held_allocation(db: InvestmentDB) -> dict[str, float]:

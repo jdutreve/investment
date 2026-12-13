@@ -16,6 +16,8 @@ import { allocation, num, pct, signClass } from "../format";
  *
  * THE PORTFOLIO COLUMN SAYS WHAT EACH ROW HOLDS (owner, 2026-11-29): the
  * allocation stored with the snapshot, so a past date shows what was held then.
+ * A trend-filtered row shows its BASE book and what the filter held (owner,
+ * 2026-12-13: "show the base and the filter for each portfolio"; ADR-018).
  * A record under 36 months is ranked after the others
  * (`snapshots.COMPARABLE_OBS`), which the note under the table says. The one
  * badge is `breach`: the row breaches the user drawdown rule and keeps its rank.
@@ -78,7 +80,14 @@ const COLUMNS: Column[] = [
             breach
           </span>
         ) : null}
-        <span className="cell-sub">{allocation(row.allocation)}</span>
+        {row.base_allocation ? (
+          <>
+            <span className="cell-sub">base {allocation(row.base_allocation)}</span>
+            <span className="cell-sub">filtered {allocation(row.allocation)}</span>
+          </>
+        ) : (
+          <span className="cell-sub">{allocation(row.allocation)}</span>
+        )}
       </>
     ),
   },
@@ -181,7 +190,8 @@ export function Ranking() {
           <h1>Ranking</h1>
           <p>
             All enabled portfolios ranked together.
-            Under each name, what it held on this date, in percent.
+            Under each name, what it held on this date, in percent; for a portfolio under the
+            trend filter, its base book and what the filter made of it.
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

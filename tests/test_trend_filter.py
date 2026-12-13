@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from investment.db.sqlite import InvestmentDB
-from investment.mechanical import ratios, trend_filter
+from investment.mechanical import ratios, snapshots, trend_filter
 from investment.mechanical.market_signal import MA_WINDOWS
 
 DAY = pd.Timestamp("2026-06-01")
@@ -108,3 +108,71 @@ async def test_a_euro_quote_is_valued_in_dollars_at_the_last_known_rate(
     usd = await ratios.load_price_usd(db, "IUSQ.DE")
     assert list(usd.index.strftime("%Y-%m-%d")) == ["2026-01-05", "2026-01-06"]
     assert list(usd) == pytest.approx([110.0, 120.0])
+
+
+async def _store(db: InvestmentDB, series: dict[str, pd.Series]) -> None:
+    for ticker in series:
+        await db.command(
+            "INSERT INTO allowed_tickers (ticker, asset_class, currency, source, transform, "
+            "active) VALUES (:t, 'EQUITY', 'USD', 'yahoo', 'none', 1)",
+            t=ticker,
+        )
+    await db.append_ts_batch(
+        "market_data",
+        [
+            {
+                "ticker": t,
+                "asset_class": "x",
+                "currency": "USD",
+                "ts": ts.date().isoformat(),
+                "level": float(v),
+            }
+            for t, s in series.items()
+            for ts, v in s.items()
+        ],
+    )
+
+
+async def test_the_ranking_shows_what_the_filter_holds_beside_the_base_book(
+    db: InvestmentDB,
+) -> None:
+    """Owner, 2026-12-13: "show the base and the filter for each portfolio". SPY
+    rose, then fell below both its lines months ago: the filtered portfolio
+    holds IEF, its base book is still SPY 100, and a portfolio under no filter
+    holds its book with no base beside it."""
+    index = pd.bdate_range("2020-01-01", periods=max(MA_WINDOWS) + 400)
+    up = np.cumprod(np.full(len(index) - 120, 1.0004))
+    spy = np.concatenate([up, up[-1] * np.cumprod(np.full(120, 0.995))])
+    ief = 100.0 * np.cumprod(np.full(len(index), 1.0002))
+    await _store(
+        db, {"SPY": pd.Series(100.0 * spy, index=index), "IEF": pd.Series(ief, index=index)}
+    )
+
+    assert await trend_filter.held_allocation(db, {"SPY": 100.0}) == {"IEF": 100.0}
+
+    def row(pid: str) -> snapshots.ValuationRow:
+        return snapshots.ValuationRow(
+            pid,
+            "f",
+            None,
+            None,
+            {"SPY": 100.0},
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            0,
+        )
+
+    filtered, raw = await snapshots._with_base_books(db, [row("spy-filtered"), row("spy-USD")])
+    assert (filtered.allocation, filtered.base_allocation) == ({"IEF": 100.0}, {"SPY": 100.0})
+    assert (raw.allocation, raw.base_allocation) == ({"SPY": 100.0}, None)
