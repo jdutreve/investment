@@ -29,7 +29,6 @@ def _baseline(**over: object) -> Baseline:
                 "portfolio_id": "pf1",
                 "sortino_rolling": 1.2,
                 "calmar_rolling": 1.1,
-                "recommendation": "maintain",
             }
         ],
         "scenarios": [

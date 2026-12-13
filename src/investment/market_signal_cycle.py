@@ -40,13 +40,10 @@ decision needs is already persistent and append-only:
 A state table would be a fourth copy of facts that already exist, and the one
 that could silently drift from the other three.
 
-THE BRIDGE DEPENDENCY IS GONE (2026-08-15, Step 6 item 1). This walked
-`replay._book_calendar` — the NAV index of the RETAINED BRIDGE's defender — so
-the ADOPTED strategy could not run on a database where the bridge had never been
-seeded or NAV-backfilled. It now builds its own clock from its own five sleeves
-(`market_signal.stack_calendar`), and
-`test_the_stack_decides_without_any_bridge_at_all` deletes every bridge row to
-prove it.
+ITS OWN CLOCK (2026-08-15, Step 6 item 1). This walked the NAV index of the
+bridge's defender (both retired by ADR-017), so the stack could not run on a
+database where the bridge had never been seeded. It builds its own clock from
+its own sleeves (`market_signal.stack_calendar`).
 
 The swap was NOT free and was not pretended to be: it opened the record on
 1993-11-01 (VCIT's proxy) instead of 1991-10-29, re-pinned the pair to
@@ -414,9 +411,7 @@ async def run_market_signal_cycle(
     # ONE load, both arms. `load_series` reads the calendar, the risk-free curve
     # and every price and moving average exactly once, and hands the SAME frames
     # to the stack and to its control — so a difference between the two can never
-    # be an artefact of one of them having loaded a slightly different world
-    # (`replay._book_calendar`: "both arms share it, so A - B can never be an
-    # artefact of a calendar difference").
+    # be an artefact of one of them having loaded a slightly different world.
     series = await load_series(db)
     run = await run_market_signal(
         db, start=HISTORY_START, end=today, cost_bps=cost_bps, series=series

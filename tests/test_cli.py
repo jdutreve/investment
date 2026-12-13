@@ -30,19 +30,18 @@ SNAPSHOT_DATE = "2026-08-15"
 
 
 async def _seed_snapshot(db: InvestmentDB) -> None:
-    """Two ranked rows: the defender, and a benchmark that outranks it on
+    """Two ranked rows: a balanced book, and a benchmark that outranks it on
     return while carrying the deeper drawdown — the shape the 2026-08-15
     display change exists to make visible."""
-    for rank, pid, defender, one_year, sortino, sharpe, calmar, mdd in (
-        (1, "spy-USD", 0, 0.217, 1.60, 1.08, 1.16, -0.188),
-        (2, "4s-balanced-defender", 1, 0.127, 1.09, 0.76, 1.60, -0.070),
+    for rank, pid, one_year, sortino, sharpe, calmar, mdd in (
+        (1, "spy-USD", 0.217, 1.60, 1.08, 1.16, -0.188),
+        (2, "4s-balanced", 0.127, 1.09, 0.76, 1.60, -0.070),
     ):
         await db.command(
-            "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, defender, framework_id, "
-            "allocation, rank, market_context, recommendation, trace, return_1y, "
-            "sortino_rolling, sharpe_rolling, calmar_rolling, max_drawdown) "
-            "VALUES (:d, :p, :def, '4seasons', '{}', :rank, '{}', 'monitor', 't', :r1y, "
-            ":sortino, :sharpe, :calmar, :mdd)",
+            "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, framework_id, "
+            "allocation, rank, market_context, trace, return_1y, sortino_rolling, "
+            "sharpe_rolling, calmar_rolling, max_drawdown) VALUES (:d, :p, '4seasons', '{}', "
+            ":rank, '{}', 't', :r1y, :sortino, :sharpe, :calmar, :mdd)",
             d=SNAPSHOT_DATE,
             p=pid,
             rank=rank,
@@ -51,7 +50,6 @@ async def _seed_snapshot(db: InvestmentDB) -> None:
             sharpe=sharpe,
             calmar=calmar,
             mdd=mdd,
-            **{"def": defender},
         )
 
 
@@ -78,7 +76,7 @@ async def test_ranking_shows_the_return_and_the_sharpe_of_every_row(
 
     assert "1y" in out and "sharpe" in out  # the header names both
     assert "+21.7%" in out and "1.08" in out  # the benchmark's return and Sharpe
-    assert "+12.7%" in out and "0.76" in out  # the defender's
+    assert "+12.7%" in out and "0.76" in out  # the balanced book's
     assert "0.188" in out  # and the drawdown that return was bought with
 
 
@@ -91,7 +89,7 @@ async def test_ranking_json_is_the_row_not_a_rendering(
     cli.cmd_ranking(db_path, None, as_json=True)
     rows = json.loads(capsys.readouterr().out)
 
-    assert [r["portfolio_id"] for r in rows] == ["spy-USD", "4s-balanced-defender"]
+    assert [r["portfolio_id"] for r in rows] == ["spy-USD", "4s-balanced"]
     assert rows[0]["return_1y"] == pytest.approx(0.217)
     assert rows[0]["sharpe_rolling"] == pytest.approx(1.08)
 

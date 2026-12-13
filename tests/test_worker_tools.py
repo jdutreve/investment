@@ -54,7 +54,6 @@ async def tools(tmp_path: Path) -> AsyncIterator[WorkerTools]:
         {
             "id": "all-weather-usd",
             "name": "All Weather",
-            "defender": 1,
             "enabled": 1,
             "allocation": {"SPY": 30.0},
             "benchmark": "all-weather-USD",
@@ -77,7 +76,7 @@ async def tools(tmp_path: Path) -> AsyncIterator[WorkerTools]:
     "stmt",
     [
         "DELETE FROM invariant",
-        "UPDATE portfolio SET defender = 1",
+        "UPDATE portfolio SET enabled = 0",
         "INSERT INTO invariant (id) VALUES ('x')",
         "DROP TABLE portfolio",
         "ALTER TABLE portfolio ADD COLUMN x TEXT",

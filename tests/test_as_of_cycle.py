@@ -64,11 +64,11 @@ async def _seed(db: InvestmentDB) -> None:
     # Indicators seeded at 2026 values — the snapshot must blank them and the
     # cycle must refill them from the NAV series below.
     await cmd(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
         "allocation, max_drawdown_rule, max_single_asset_pct, phase, sortino_rolling, "
-        "calmar_rolling, max_drawdown, trace, updated_at) VALUES ('pf', 'P', 'fw', 1, 1, 'USD', "
-        "'b', '{\"SPY\": 100}', -15.0, 50.0, 'accumulation', 9.99, 9.99, -0.01, 'tr', "
-        "'2026-07-15')"
+        "calmar_rolling, max_drawdown, trace, updated_at) VALUES ('pf', 'P', 'fw', 1, "
+        "'USD', 'b', '{\"SPY\": 100}', -15.0, 50.0, 'accumulation', 9.99, 9.99, -0.01, "
+        "'tr', '2026-07-15')"
     )
     # The market-signal stack ADR-011 makes the judge: its three books, the five
     # sleeves they hold, and the two market-priced signals that pick between
@@ -76,10 +76,10 @@ async def _seed(db: InvestmentDB) -> None:
     # decision, and that path refuses (rightly) to run on a missing sleeve.
     for book_id in BOOK_PORTFOLIO_IDS.values():
         await cmd(
-            "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, "
-            "benchmark, allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, "
-            "updated_at) VALUES (:id, :id, 'fw', 0, 0, 'USD', 'b', '{}', -25.0, 50.0, "
-            "'accumulation', 'tr', '2026-01-01')",
+            "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+            "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+            "VALUES (:id, :id, 'fw', 0, 'USD', 'b', '{}', -25.0, 50.0, 'accumulation', 'tr', "
+            "'2026-01-01')",
             id=book_id,
         )
     for ticker in STACK_TICKERS:

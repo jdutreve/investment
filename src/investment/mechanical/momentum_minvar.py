@@ -44,7 +44,7 @@ like the rest of the system; `HISTORY_START` below is a REQUEST like
 EXECUTION TIMING mirrors `market_signal.StackSeries.decision_prices` exactly:
 every decision is computed on prices SHIFTED BY ONE SESSION (yesterday's
 close), and dated on the first trading day of the month
-(`replay.decision_dates(..., "monthly")`) — "signal at month-end close,
+(`book_nav.decision_dates(..., "monthly")`) — "signal at month-end close,
 executed the next session" falls out of that shift with no extra logic.
 
 Ledoit-Wolf shrinkage is `sklearn.covariance.LedoitWolf`, not a hand-derived
@@ -66,7 +66,7 @@ from scipy.optimize import minimize
 from sklearn.covariance import LedoitWolf
 
 from investment.db.sqlite import InvestmentDB
-from investment.mechanical import ratios, replay
+from investment.mechanical import book_nav, ratios
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +176,7 @@ def build_targets(
     dates: Sequence[pd.Timestamp],
     decision_prices: Mapping[str, pd.Series],
 ) -> dict[pd.Timestamp, dict[str, float]]:
-    """The change-point map `replay.shadow_book_nav` consumes — percent
+    """The change-point map `book_nav.shadow_book_nav` consumes — percent
     weights summing to 100, one entry per `dates` where the universe has
     warmed up. Computed ENTIRELY on `decision_prices` (yesterday's close —
     module docstring "EXECUTION TIMING"), so nothing here reads a price the
@@ -228,7 +228,7 @@ async def run_aaaf_r(
     cost_bps: float = COST_BPS,
 ) -> AaafRRun:
     """Load the universe, walk the monthly rule, price it on the shared NAV
-    engine (`replay.shadow_book_nav` — same engine, same cost convention as
+    engine (`book_nav.shadow_book_nav` — same engine, same cost convention as
     the MS-stack and its control arm, so the comparison is fair).
 
     Raises on a missing UNIVERSE ticker — the live cycle (`run_aaaf_r_cycle`)
@@ -239,15 +239,15 @@ async def run_aaaf_r(
     missing = set(UNIVERSE) - set(prices)
     if missing:
         raise ValueError(f"aaaf-r missing price series for {sorted(missing)}")
-    calendar = replay.priced_calendar(prices, UNIVERSE)
+    calendar = book_nav.priced_calendar(prices, UNIVERSE)
     rf = await ratios.load_rf_daily(db)
     decision_prices = {t: p.shift(1) for t, p in prices.items()}
-    dates = replay.decision_dates(calendar, start, end, "monthly")
+    dates = book_nav.decision_dates(calendar, start, end, "monthly")
     targets = build_targets(dates, decision_prices)
     # Filled one session after the month-end signal, like the stack it is
-    # ranked against (`replay.executed_targets`).
-    executed = replay.executed_targets(targets, calendar)
-    nav, turnover = replay.shadow_book_nav(executed, prices, rf, cost_bps, calendar)
+    # ranked against (`book_nav.executed_targets`).
+    executed = book_nav.executed_targets(targets, calendar)
+    nav, turnover = book_nav.shadow_book_nav(executed, prices, rf, cost_bps, calendar)
     return AaafRRun(nav=nav, targets=targets, turnover=turnover)
 
 

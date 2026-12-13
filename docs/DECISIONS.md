@@ -1303,7 +1303,7 @@ STOP point in MILESTONES.
 
 ## ADR-014 — The retained bridge is PERMANENT: demoted, never retired
 
-**Status:** accepted 2026-08-15 (owner decision, Step 6 item 3).
+**Status:** accepted 2026-08-15 (owner decision, Step 6 item 3). **Superseded by ADR-017 (2026-12-13).**
 
 **Context.** ADR-007 kept the Dalio 4-quadrant design alive as a "retained
 bridge" — fallback, benchmark, and framework-agnostic knowledge factory — with
@@ -1459,7 +1459,7 @@ portfolio of its own, `worker-portfolio`.
 - The allocation is journalled (`WorkerBookEvent`) and held from the next
   business day: decided on what was knowable, traded at the next session
   (ADR-003).
-- Its NAV is rebuilt from the journal by `replay.shadow_book_nav`, the engine of
+- Its NAV is rebuilt from the journal by `book_nav.shadow_book_nav`, the engine of
   every time-varying book, charged ADR-010's 23 bps per order, persisted by
   `ratios.persist_nav`, and ranked by the same rule as every portfolio
   (`mechanical/worker_book.py`, the chain's refresh block).
@@ -1483,3 +1483,51 @@ hand, worth more than the rule?
 - The id `worker-book` belonged to a measurement book ADR-012 retired, whose
   NAV history is still in the database. The new book is `worker-portfolio`, so
   the two cannot mix.
+
+## ADR-017 — The bridge and its defender are retired
+
+**Status:** accepted 2026-12-13 (owner decision). Supersedes ADR-014.
+
+**Context.** ADR-014 kept the Dalio bridge permanently, for one reason nobody
+had written down before: the FAVORS peer set that makes
+`outcomes.strategy_probation_check` a measurement. What it kept with it was
+more than that peer set: a DEFENDER role on one portfolio (`portfolio.defender`,
+a unique index, a star in every ranking, a "gap to defender" on every snapshot
+row), the M6 replay of the bridge's switch and reallocation (`replay.py`,
+`calibration.py`), their gates (`switch_gates`, `reallocation_gates`, the
+0.4/0.6 blend) and eight thresholds. No live cycle had produced a switch or a
+reallocation since ADR-007 and ADR-012; the ledger holds four proposals, all the
+stack's. The owner, 2026-12-13: "we no longer play the defender. We forget the
+bridge and clean up the defender. Our strategy and priorities have moved
+towards more value."
+
+**Decision.**
+- No portfolio is a defender. `portfolio.defender`, its unique index, and the
+  snapshot's `defender`, `gap_to_defender` and `recommendation` columns are
+  dropped; the ranking needs no defender to rank.
+- The bridge's replay, its calibration and its gates are deleted. What every
+  rotating book is priced on — the shadow book, its calendar, its costs, its
+  clock — stays, in `mechanical/book_nav.py`.
+- The snapshot's `excluded_from_candidacy` becomes `breaches_drawdown_rule`: with
+  no defender role and no challenger search, the flag only ever meant the
+  breach.
+- A proposal names its `book_id`; the duel's columns (`challenger_id`, the two
+  ranks, `gap`) are dropped, and with them the `replay_report` table.
+- `4s-balanced-defender` becomes `4s-balanced`, its record kept under the new
+  name.
+- The digest loses its bridge slot; the Worker loses its bridge skill and keeps
+  the one part of it that is not the bridge: explain the ranking, never re-rank
+  it (`skill-explain-the-ranking.md`).
+
+**What stays, and why.** The strategies, FAVORS, backtests and scenarios are
+not removed: FAVORS is still the peer set the probation check measures a
+candidate strategy against, which is the reason ADR-014 gave, and nothing in
+the owner's decision targets it. The four static portfolios stay in the ranking
+as portfolios, not as a bridge.
+
+**How the live database migrates.** The first numbered schema change of V1 is
+declarative, like the ones before it: `RENAMED_COLUMNS`, `DROPPED_COLUMNS` (whose
+statements rename the book across `portfolio`, `holds`, `designed_for`,
+`portfolio_nav`, `portfolio_weekly_snapshot` and `proposal` under
+`defer_foreign_keys`, and prune the dead thresholds) and `DROPPED_TABLES`, run
+at the agent's start.

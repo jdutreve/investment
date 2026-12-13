@@ -165,7 +165,6 @@ def cmd_invariants(
 def cmd_status(db_path: Path, as_json: bool) -> None:
     con = connect_readonly(db_path)
     try:
-        defender = con.execute("SELECT id, name FROM portfolio WHERE defender = 1").fetchone()
         last_chain = con.execute(
             "SELECT last_chain_success FROM detector_state WHERE id = 'singleton'"
         ).fetchone()
@@ -193,7 +192,6 @@ def cmd_status(db_path: Path, as_json: bool) -> None:
         print(
             json.dumps(
                 {
-                    "defender": dict(defender) if defender else None,
                     "last_chain_success": last_chain["last_chain_success"] if last_chain else None,
                     "paper_tests_in_progress": paper["n"],
                     "seed_counts": counts,
@@ -204,11 +202,9 @@ def cmd_status(db_path: Path, as_json: bool) -> None:
         )
         return
 
-    defender_text = f"{defender['name']} ({defender['id']})" if defender else "(none)"
     chain_text = last_chain["last_chain_success"] if last_chain else "(never)"
     paper_color = _Ansi.YELLOW if paper["n"] else _Ansi.CYAN
 
-    print(f"{_label('defender:')} {_value(defender_text)}")
     print(f"{_label('last chain success:')} {_value(chain_text)}")
     print(f"{_label('paper-tests in progress:')} {_c(str(paper['n']), _Ansi.BOLD, paper_color)}")
     print(f"{_label('seed counts:')} {_value(str(counts))}")
@@ -333,9 +329,8 @@ def cmd_ranking(db_path: Path, snapshot_date: str | None, as_json: bool) -> None
             else [
                 dict(row)
                 for row in con.execute(
-                    "SELECT rank, portfolio_id, defender, return_1y, sortino_rolling, "
-                    "sharpe_rolling, calmar_rolling, max_drawdown, recommendation, "
-                    "gap_to_defender FROM portfolio_weekly_snapshot "
+                    "SELECT rank, portfolio_id, return_1y, sortino_rolling, "
+                    "sharpe_rolling, calmar_rolling, max_drawdown FROM portfolio_weekly_snapshot "
                     "WHERE date = ? ORDER BY rank",
                     (snapshot_date,),
                 ).fetchall()
@@ -356,21 +351,19 @@ def cmd_ranking(db_path: Path, snapshot_date: str | None, as_json: bool) -> None
     # risk-adjusted numbers without ever saying what a row RETURNED, and the
     # digest had carried both since 2026-08-12 while this front did not follow.
     header = (
-        f"{'rank':4s} {'portfolio':30s} {'def':3s} {'1y':8s} {'sortino':8s} {'sharpe':8s} "
-        f"{'calmar':8s} {'max_dd':8s} recommendation"
+        f"{'rank':4s} {'portfolio':30s} {'1y':8s} {'sortino':8s} {'sharpe':8s} "
+        f"{'calmar':8s} {'max_dd':8s}"
     )
     print(_c(header, _Ansi.BOLD, _Ansi.CYAN))
     for row in rows:
-        defender_mark = "*" if row["defender"] else ""
         one_year = f"{row['return_1y'] * 100:+.1f}%" if row["return_1y"] is not None else "-"
         sortino = f"{row['sortino_rolling']:.2f}" if row["sortino_rolling"] is not None else "-"
         sharpe = f"{row['sharpe_rolling']:.2f}" if row["sharpe_rolling"] is not None else "-"
         calmar = f"{row['calmar_rolling']:.2f}" if row["calmar_rolling"] is not None else "-"
         mdd = f"{row['max_drawdown']:.3f}" if row["max_drawdown"] is not None else "-"
         print(
-            f"{row['rank']:<4d} {row['portfolio_id']:30s} {defender_mark:3s} "
-            f"{one_year:8s} {sortino:8s} {sharpe:8s} {calmar:8s} {mdd:8s} "
-            f"{row['recommendation']}"
+            f"{row['rank']:<4d} {row['portfolio_id']:30s} "
+            f"{one_year:8s} {sortino:8s} {sharpe:8s} {calmar:8s} {mdd:8s}"
         )
 
 
@@ -426,9 +419,7 @@ def main() -> None:
     sql_parser.add_argument("query")
     sql_parser.add_argument("--json", action="store_true", help="output as JSON")
 
-    status_parser = subparsers.add_parser(
-        "status", help="regime, defender, last chain, pending items"
-    )
+    status_parser = subparsers.add_parser("status", help="last chain, paper-tests, seed counts")
     status_parser.add_argument("--json", action="store_true", help="output as JSON")
 
     invariants_parser = subparsers.add_parser(

@@ -73,38 +73,26 @@ async def _seed_common(db: InvestmentDB) -> None:
                 {"ticker": ticker, "asset_class": "x", "currency": "USD", "ts": ts, "level": level}
             )
     await db.append_ts_batch("market_data", rows)
-    # snapshots at START: defender holds TLT (flat), challenger holds SPY (up)
-    for pid, alloc in (("defender-pf", '{"TLT": 100}'), ("challenger-pf", '{"SPY": 100}')):
-        await cmd(
-            "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, defender, framework_id, "
-            "allocation, rank, market_context, recommendation, trace) "
-            "VALUES (:d, :p, 0, '4seasons', :a, 1, '{}', 'maintain', 't')",
-            d=START.isoformat(),
-            p=pid,
-            a=alloc,
-        )
 
 
 async def _add_proposal(
     db: InvestmentDB,
     pid: str,
-    ptype: str,
     d: date,
     *,
-    challenger: str | None = None,
-    proposed_allocation: str | None = None,
+    proposed_allocation: str = '{"SPY": 100}',
     outcome: str | None = None,
 ) -> None:
+    """A market-signal proposal moving out of a flat TLT book (its `held_allocation`,
+    recorded on the proposal as the live path does) into `proposed_allocation`."""
     await db.command(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, challenger_id, "
-        "proposed_allocation, recommendation, market_context, reasoning, outcome, trace, "
-        "created_at) VALUES (:id, :d, :t, 'defender-pf', :c, :pa, 'monitor', '{}', 'r', :o, "
-        "'t', :d)",
+        "INSERT INTO proposal (id, date, proposal_type, book_id, proposed_allocation, "
+        "recommendation, market_context, reasoning, outcome, trace, created_at) VALUES "
+        "(:id, :d, 'market-signal', 'book-pf', :pa, 'paper-test', :ctx, 'r', :o, 't', :d)",
         id=pid,
         d=d.isoformat(),
-        t=ptype,
-        c=challenger,
         pa=proposed_allocation,
+        ctx=json.dumps({"held_allocation": {"TLT": 100}}),
         o=outcome,
     )
 
@@ -117,8 +105,8 @@ async def db(tmp_path: Path) -> AsyncIterator[InvestmentDB]:
     await conn.close()
 
 
-async def test_a_due_switch_beats_a_flat_incumbent(db: InvestmentDB) -> None:
-    await _add_proposal(db, "p-win", "switch", START, challenger="challenger-pf")
+async def test_a_due_proposal_beats_a_flat_incumbent(db: InvestmentDB) -> None:
+    await _add_proposal(db, "p-win", START)
     (res,) = await outcomes.evaluate_proposals(db, today=TODAY)
     assert res.verdict == "won"  # SPY ~+20% (net ~19.8% of cost) beats flat TLT
     assert res.incumbent_return == pytest.approx(0.0, abs=1e-6)
@@ -133,13 +121,6 @@ async def test_a_due_switch_beats_a_flat_incumbent(db: InvestmentDB) -> None:
     assert json.loads(events[0]["payload"])["kind"] == "proposal"
 
 
-async def test_a_reallocation_is_valued_from_its_inline_target(db: InvestmentDB) -> None:
-    # reallocation INTO the rising asset -> also wins vs the flat defender
-    await _add_proposal(db, "p-realloc", "reallocation", START, proposed_allocation='{"SPY": 100}')
-    (res,) = await outcomes.evaluate_proposals(db, today=TODAY)
-    assert res.verdict == "won"
-
-
 async def test_the_scored_window_pays_its_drift_rebalances(db: InvestmentDB) -> None:
     """I-45 / ADR-010 point 2: the temporary NAVs built to score a proposal are
     charged the same rate as the persisted ones, so "every NAV pays" is true of
@@ -149,9 +130,7 @@ async def test_the_scored_window_pays_its_drift_rebalances(db: InvestmentDB) -> 
     moved when the charge was added: every other allocation in this file is a
     single ticker, and a lone sleeve cannot drift away from a 100% target — its
     rebalance trades nothing at any rate."""
-    await _add_proposal(
-        db, "p-cost", "reallocation", START, proposed_allocation='{"SPY": 50, "TLT": 50}'
-    )
+    await _add_proposal(db, "p-cost", START, proposed_allocation='{"SPY": 50, "TLT": 50}')
     (res,) = await outcomes.evaluate_proposals(db, today=TODAY)
     assert res.proposed_return is not None
 
@@ -174,9 +153,7 @@ async def test_the_scored_window_pays_its_drift_rebalances(db: InvestmentDB) -> 
 
 
 async def test_a_proposal_before_its_window_is_left_pending(db: InvestmentDB) -> None:
-    await _add_proposal(
-        db, "p-young", "switch", TODAY - timedelta(weeks=3), challenger="challenger-pf"
-    )
+    await _add_proposal(db, "p-young", TODAY - timedelta(weeks=3))
     (res,) = await outcomes.evaluate_proposals(db, today=TODAY)
     assert res.verdict == ""
     assert res.skipped_reason == "outcome window not yet reached"
@@ -188,6 +165,6 @@ async def test_a_proposal_before_its_window_is_left_pending(db: InvestmentDB) ->
 
 async def test_already_decided_proposals_are_not_re_evaluated(db: InvestmentDB) -> None:
     decided = json.dumps({"proposed_return": 0.1, "incumbent_return": 0.0, "verdict": "won"})
-    await _add_proposal(db, "p-done", "switch", START, challenger="challenger-pf", outcome=decided)
+    await _add_proposal(db, "p-done", START, outcome=decided)
     results = await outcomes.evaluate_proposals(db, today=TODAY)
     assert results == []  # filtered out by the pending-only query

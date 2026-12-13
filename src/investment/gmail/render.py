@@ -213,13 +213,8 @@ def _allocation_str(row: dict[str, Any]) -> str:
 
 
 def _badge(row: dict[str, Any]) -> str:
-    """A row's role, exactly as CLAUDE.md's "Ranking rule" states it: defender
-    OR the live path OR a benchmark — never more than one, and a benchmark is
-    never the defender (`seed_data.BENCHMARK_PORTFOLIOS` is refused by kind in
-    the challenger search)."""
+    """A row's role: the live path OR a benchmark, never both."""
     portfolio_id = str(row.get("portfolio_id", ""))
-    if row.get("defender"):
-        return f' <font color="{_GOLD}">[DEFENDER]</font>'
     if portfolio_id == STACK_PORTFOLIO_ID:
         return f' <font color="{_GOLD}">[LIVE PATH]</font>'
     if portfolio_id in BENCHMARK_PORTFOLIOS:
@@ -228,13 +223,10 @@ def _badge(row: dict[str, Any]) -> str:
 
 
 def _flags(row: dict[str, Any]) -> str:
-    """The user-drawdown breach: a candidacy rule, which never moves the row."""
-    if not row.get("excluded_from_candidacy"):
+    """The user-drawdown breach: a flag, which never moves the row."""
+    if not row.get("breaches_drawdown_rule"):
         return ""
-    return (
-        f' <font color="{_RED}" size="2">'
-        "⛔ excluded from defender role and proposal candidacy</font>"
-    )
+    return f' <font color="{_RED}" size="2">⛔ breaches the drawdown rule</font>'
 
 
 def _ranking_section(ranking: list[dict[str, Any]], today: date) -> list[str]:
@@ -269,11 +261,7 @@ def _ranking_section(ranking: list[dict[str, Any]], today: date) -> list[str]:
         bg = _WHITE if i % 2 == 0 else _ALT
         r3y, r1y, r6m = row.get("return_3y"), row.get("return_1y"), row.get("return_6m")
         drawdown = row.get("max_drawdown")
-        name_html = (
-            f"<b>{_esc(row['portfolio_id'])}</b>"
-            if row.get("defender")
-            else _esc(row.get("portfolio_id", "?"))
-        )
+        name_html = _esc(row.get("portfolio_id", "?"))
         lines.append(
             _drow(
                 [
@@ -348,9 +336,9 @@ def _market_signal_section(
     blocked = bool(gate) and gate != "passed"
     label = "target book" if blocked else "book"
     changed = (
-        "\U0001f504 bridge proposal this week"
+        "\U0001f504 the book changes this month"
         if decision.get("moves")
-        else "\U0001f7e2 no bridge proposal this week, maintain"
+        else "\U0001f7e2 no change this month, hold"
     )
     lines = [
         "<h2>\U0001f9ed Market-Signal Decision (paper-test)</h2>",
@@ -515,7 +503,7 @@ def _current_values_section(
     return lines
 
 
-# -- Invariants / critiques / scoreboard / defender --------------------------
+# -- Invariants / critiques / scoreboard -------------------------------------
 
 
 def _worker_book_section(book: dict[str, Any] | None) -> list[str]:

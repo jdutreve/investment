@@ -1,8 +1,8 @@
 """Regression tests for InvestmentDB + the UC0 static seed (M1 scope).
 
 Real SQLite files, no mocks (CLAUDE.md "Tests": this codebase's correctness
-lives in real schema constraints — trace NOT NULL, FK edges, the defender
-unique index — which mocks would hide). The one external-I/O boundary
+lives in real schema constraints — trace NOT NULL, FK edges — which mocks
+would hide). The one external-I/O boundary
 (Yahoo/FRED, step 9 — M2) is not the DB; these M1-scope tests inject a
 synthetic `fetch_raw` stub via `run_seed`'s injection point so a unit test
 never makes a live network call (see tests/test_market.py for step 9 itself).
@@ -101,8 +101,9 @@ async def test_schema_declares_every_table_it_creates(db: InvestmentDB) -> None:
     # + `innovation` (the recurrence ledger) + `revision_measurement` (the
     # measured-verdict ledger), both 2026-08-11, + `forecast` (the Worker's
     # scored forecasts), 2026-10-18, + `literature_reading` (which notes state a
-    # long-horizon claim), 2026-11-17; - `proposal_cites`, dropped 2026-11-19.
-    assert len(expected) == 36
+    # long-horizon claim), 2026-11-17; - `proposal_cites`, dropped 2026-11-19;
+    # - `replay_report`, dropped with the bridge 2026-12-13 (ADR-017).
+    assert len(expected) == 35
 
 
 async def test_trace_mandatory_on_vertices(db: InvestmentDB) -> None:
@@ -167,25 +168,6 @@ async def test_append_ts_idempotent(db: InvestmentDB) -> None:
     rows = await db.query("SELECT level FROM market_data WHERE ticker='SPY'")
     assert len(rows) == 1
     assert rows[0]["level"] == 501.0
-
-
-async def test_single_defender_enforced_by_db(db: InvestmentDB) -> None:
-    await db.upsert_vertex("framework", "4s", {"name": "f", "enabled": True, "trace": "t"})
-    common = {
-        "name": "p",
-        "framework_id": "4s",
-        "enabled": True,
-        "currency": "CHF",
-        "benchmark": "aw",
-        "allocation": {"SPY": 100},
-        "max_drawdown_rule": -15.0,
-        "max_single_asset_pct": 40.0,
-        "phase": "accumulation",
-        "trace": "t",
-    }
-    await db.upsert_vertex("portfolio", "p1", {**common, "defender": True})
-    with pytest.raises(Exception, match="UNIQUE"):
-        await db.upsert_vertex("portfolio", "p2", {**common, "defender": True})
 
 
 async def _seed_maturation_inventory(settings: Settings) -> dict[str, Any]:
@@ -259,8 +241,6 @@ async def test_seed_idempotent_two_runs(tmp_path: Path) -> None:
         }
         events = await db.query("SELECT COUNT(*) AS n FROM event_log WHERE type='SeedEvent'")
         assert events[0]["n"] == 2
-        defenders = await db.query("SELECT COUNT(*) AS n FROM portfolio WHERE defender=1")
-        assert defenders[0]["n"] == 1
     finally:
         await db.close()
 
@@ -288,10 +268,8 @@ def test_benchmarks_are_built_before_the_portfolios_that_measure_against_them() 
 
 async def test_the_seeded_benchmarks_are_ranked_and_hold_no_strategy(tmp_path: Path) -> None:
     """The yardstick contract, seed half (`BENCHMARK_PORTFOLIOS`, owner
-    2026-08-15): a benchmark is ENABLED so the weekly ranking shows it, is never
-    the defender, and holds no `Strategy` vertex via `holds` (no `HOLDS_EDGES`
-    entry) — none of the three is a component of a strategy `replay.py` scores
-    as a whole.
+    2026-08-15): a benchmark is ENABLED so the weekly ranking shows it, and holds
+    no `Strategy` vertex via `holds` (no `HOLDS_EDGES` entry).
 
     `framework_id == "passive"` was true of BOTH benchmarks that existed through
     2026-08-15 and got folded into this test as if it were part of the
@@ -300,19 +278,13 @@ async def test_the_seeded_benchmarks_are_ranked_and_hold_no_strategy(tmp_path: P
     (its own adoption test was never run, db/seed_data.py "aaaf-r-USD"). "No
     active view" and "refused to propose" are independent properties; only the
     second is checked for every member below (CLAUDE.md "WHEN A SECOND ONE
-    ARRIVES, FIND WHAT NAMED THE FIRST").
-
-    The other half of the contract — never proposable — is behavioural and lives
-    in `test_replay.py`, because what enforces it is the challenger search
-    skipping the kind. It is NOT the concentration cap: `spy-USD` would fail
-    that anyway, `all-weather-USD` (40% largest sleeve) would not, and relying
-    on it was the accident this kind replaced."""
+    ARRIVES, FIND WHAT NAMED THE FIRST")."""
     settings = _test_settings(tmp_path)
     await run_seed(settings, fetch_raw=_stub_fetch_raw, yahoo_rate_limit_seconds=0.0)
     db = InvestmentDB(settings.db_path)
     try:
         rows = await db.query(
-            "SELECT p.id, p.enabled, p.defender, p.framework_id, "
+            "SELECT p.id, p.enabled, p.framework_id, "
             "(SELECT COUNT(*) FROM holds WHERE holds.portfolio_id = p.id) AS strategies "
             "FROM portfolio p WHERE p.id IN "
             "(" + ", ".join(f"'{pid}'" for pid in sorted(BENCHMARK_PORTFOLIOS)) + ")"
@@ -321,7 +293,6 @@ async def test_the_seeded_benchmarks_are_ranked_and_hold_no_strategy(tmp_path: P
         passive = {"all-weather-USD", "spy-USD"}
         for row in rows:
             assert row["enabled"], row["id"]  # ranked every week
-            assert not row["defender"], row["id"]  # never the thing being defended
             assert row["strategies"] == 0, row["id"]
             if row["id"] in passive:
                 assert row["framework_id"] == "passive", row["id"]

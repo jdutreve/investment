@@ -9,7 +9,7 @@ Two halves, both mechanical:
 - RECORD: an allocation is journalled (`WorkerBookEvent`) and written as the
   book's current allocation. It takes effect on the next business day — decided on
   what was knowable when the Worker spoke, held from the next session (ADR-003).
-- MEASURE: the NAV is rebuilt from the journal by `replay.shadow_book_nav`, the
+- MEASURE: the NAV is rebuilt from the journal by `book_nav.shadow_book_nav`, the
   engine every time-varying book uses, charged `ratios.TRADING_COST_BPS` per order
   like every NAV (ADR-010), and persisted by `ratios.persist_nav`, so it is ranked
   on the same indicators as the others.
@@ -26,8 +26,8 @@ import pandas as pd
 from investment.db.sqlite import InvestmentDB
 from investment.mechanical import ratios
 from investment.mechanical.backtests import investable_tickers
+from investment.mechanical.book_nav import shadow_book_nav
 from investment.mechanical.market_signal import STACK_TICKERS
-from investment.mechanical.replay import shadow_book_nav
 from investment.worker.result import WorkerBook
 
 logger = logging.getLogger(__name__)

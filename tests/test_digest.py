@@ -40,20 +40,18 @@ def _digest(**over: object) -> str:
             {
                 "rank": 1,
                 "portfolio_id": "4S Balanced",
-                "defender": 1,
                 "sortino_rolling": 1.18,
                 "calmar_rolling": 1.9,
             },
             {
                 "rank": 2,
                 "portfolio_id": "Momentum",
-                "defender": 0,
                 "sortino_rolling": 0.31,
                 "calmar_rolling": 0.6,
                 "max_drawdown": -0.182,
                 # READ from the snapshot, not recomputed: it was decided against
                 # the cap in force on that date (db/schema.py).
-                "excluded_from_candidacy": 1,
+                "breaches_drawdown_rule": 1,
             },
         ],
         "invariants": [
@@ -65,14 +63,6 @@ def _digest(**over: object) -> str:
                 "author": "dalio",
             },
         ],
-        "proposal": {
-            "proposal_type": "switch",
-            "recommendation": "switch",
-            "date": "2026-07-20",
-            "challenger_id": "chal-pf",
-            "defender_id": "def-pf",
-            "reasoning": "bear scenario 55% (+35pts); gold tilt backed by GLD invariant",
-        },
     }
     kwargs.update(over)
     return D.render_digest(**kwargs)  # type: ignore[arg-type]
@@ -116,19 +106,19 @@ def test_render_is_complete_and_readable() -> None:
     text = _digest()
     # the regime with its strength, said as a score and not as a probability
     assert "Regime: Stagflation (signal strength 78/100, not a probability)" in text
-    # ranking with the defender star, and a low Calmar printed without a warning
-    assert "1. 4S Balanced: Sortino 1.18 ★ (defender)" in text
+    # ranking, and a low Calmar printed without a warning
+    assert "1. 4S Balanced: Sortino 1.18  Sharpe" in text
     assert "Calmar 1.9" in text and "NAV n/a" in text  # no nav on this fixture row
     assert "Calmar 0.6" in text and "demoted" not in text
     assert "a record under 36 months is ranked after the others" in text
     # the drawdown breach restricts, it does not move the row
-    assert "⛔ excluded from defender role and proposal candidacy (drawdown -18.2%)" in text
+    assert "⛔ breaches the drawdown rule (drawdown -18.2%)" in text
     # Owner, 2026-11-22: the candidates, the recurring critiques, the scoreboard
     # and the defender block left the digest; none decided anything.
     assert "TIPS inflation persistence" not in text
     assert "Proposals hit-rate" not in text and "Defender (USD" not in text
-    # the bridge's switch slot (ADR-012 removed the reallocation branch)
-    assert "🔀 Switch proposal (switch)" in text
+    # the bridge's proposal slot left with the bridge (ADR-017)
+    assert "bridge proposal" not in text
     # every indicator formatted, never a raw float repr — this file's one job
     # The four questions "level 95.84, speed -0.80" could not answer: what
     # state, what the index means, what the change is in, and how old it is.
@@ -152,7 +142,6 @@ def test_every_ranked_row_carries_its_return_and_its_sharpe() -> None:
             {
                 "rank": 1,
                 "portfolio_id": "4S Balanced",
-                "defender": 1,
                 "sortino_rolling": 1.18,
                 "sharpe_rolling": 0.65,
                 "calmar_rolling": 1.9,
@@ -175,7 +164,6 @@ def test_a_row_missing_a_horizon_prints_the_ones_it_has() -> None:
             {
                 "rank": 1,
                 "portfolio_id": "ms-slowdown-book",
-                "defender": 1,
                 "sortino_rolling": 1.18,
                 "calmar_rolling": 1.9,
                 "return_6m": 0.052,
@@ -184,27 +172,7 @@ def test_a_row_missing_a_horizon_prints_the_ones_it_has() -> None:
         ],
     )
     assert "6m +5.2%" in text
-    assert "3y" not in text.split("6m +5.2%")[1].splitlines()[0]
-
-
-def test_no_proposal_reads_as_maintain() -> None:
-    text = _digest(proposal=None)
-    assert "No bridge proposal this week — maintain." in text
-
-
-# -- scoreboard assembly -----------------------------------------------------
-
-
-async def _add(db: InvestmentDB, pid: str, verdict: str | None, paper: str | None) -> None:
-    outcome = None if verdict is None else f'{{"verdict": "{verdict}"}}'
-    await db.command(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, recommendation, "
-        "market_context, reasoning, outcome, paper_started, trace, created_at) VALUES "
-        "(:id, '2026-01-01', 'switch', 'd', 'monitor', '{}', 'r', :o, :p, 't', '2026-01-01')",
-        id=pid,
-        o=outcome,
-        p=paper,
-    )
+    assert "3y" not in (text.split("6m +5.2%")[1].splitlines() or [""])[0]
 
 
 @pytest.fixture
@@ -238,10 +206,10 @@ async def test_build_digest_renders_from_the_db_alone(db: InvestmentDB) -> None:
         "VALUES ('GLOBAL_LIQUIDITY', 'MACRO', 'USD', '2026-07-20', 98.4, -0.8)"
     )
     await db.command(
-        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, defender, framework_id, "
+        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, framework_id, "
         "allocation, rank, sortino_rolling, calmar_rolling, return_3m, market_context, "
-        "recommendation, trace) VALUES ('2026-07-20', 'def-pf', 1, '4s', "
-        "'{\"SPY\": 50, \"GLD\": 25, \"IEF\": 25}', 1, 1.18, 1.9, 0.038, '{}', 'paper-test', 't')"
+        "trace) VALUES ('2026-07-20', 'def-pf', '4s', '{\"SPY\": 50, \"GLD\": 25, \"IEF\": "
+        "25}', 1, 1.18, 1.9, 0.038, '{}', 't')"
     )
     await db.command(
         "INSERT INTO invariant (id, title, description, source, status, condition, weight_initial, "
@@ -250,17 +218,6 @@ async def test_build_digest_renders_from_the_db_alone(db: InvestmentDB) -> None:
         "'s', 'integrated', '[]', 0.5, 0.2, 0.756, 8, 1, 0.89, 'dalio', 'tr', '2026-01-01', "
         "'2026-01-01')"
     )
-    await db.command(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, proposed_allocation, "
-        "recommendation, market_context, reasoning, paper_started, trace, created_at) VALUES "
-        "('pr1', '2026-07-20', 'switch', 'def-pf', "
-        "'{\"SPY\": 40, \"GLD\": 35, \"IEF\": 25}', 'switch', '{}', 'tilt into gold', "
-        "'2026-07-20', 't', '2026-07-20T09:00:00+00:00')"
-    )
-
-    # Pinned to the proposal's own Monday: the bridge slot is windowed on the
-    # digest's date, so an undated `build_digest()` here would (correctly) drop a
-    # proposal from 2026-07-20 rather than reprint it as this week's.
     # The detector's latest print reads another quadrant, 1 of 3 toward it.
     await db.command(
         "INSERT INTO regime_type (id, name, aliases, framework_id, description, created_at) "
@@ -281,10 +238,7 @@ async def test_build_digest_renders_from_the_db_alone(db: InvestmentDB) -> None:
     assert (
         "Latest print leans Goldilocks (growth rising, inflation falling): 1 of 3 prints"
     ) in text
-    assert "def-pf: Sortino 1.18 ★ (defender)" in text
-    # the bridge's switch slot; ADR-012 removed the reallocation branch that
-    # used to render an old->new move here
-    assert "🔀 Switch proposal" in text
+    assert "def-pf: Sortino 1.18  Sharpe" in text
 
 
 async def test_the_liquidity_read_obeys_the_vintage_rule(db: InvestmentDB) -> None:
@@ -401,11 +355,6 @@ async def test_the_fx_that_converts_the_components_is_an_input_too(db: Investmen
     )
     assert standing["oldest_component"] in {"DEXUSEU", "DEXJPUS"}
     assert standing["oldest_component_days"] == 12
-
-
-async def test_build_digest_on_an_empty_db_says_no_proposal(db: InvestmentDB) -> None:
-    text = await D.build_digest(db)
-    assert "No bridge proposal this week — maintain." in text
 
 
 # -- the Worker's reading of the mechanical decision (ADR-011) ---------------
@@ -535,56 +484,6 @@ def test_no_reading_and_an_empty_reading_both_render_nothing() -> None:
     )
 
 
-async def test_a_proposal_from_a_past_week_is_not_reprinted_as_this_weeks(
-    db: InvestmentDB,
-) -> None:
-    """The slot took the latest bridge proposal in the WHOLE ledger, undated, so
-    once any had ever been emitted the digest reprinted it every week under
-    "🔧 Reallocation proposal (paper-test)" — indistinguishable from one decided
-    that morning, on the page the owner places orders from. Under ADR-007 the
-    bridge proposes rarely, so this was the common case, not the corner one."""
-    await _snapshot(db)
-    await db.command(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, proposed_allocation, "
-        "recommendation, market_context, reasoning, paper_started, trace, created_at) VALUES "
-        "('old-1', '2026-01-05', 'reallocation', 'def-pf', '{\"SPY\": 100}', 'paper-test', "
-        "'{}', 'a tilt from six months ago', '2026-01-05', 't', '2026-01-05T09:00:00+00:00')"
-    )
-    text = await D.build_digest(db, today=date(2026, 7, 20))
-    assert "a tilt from six months ago" not in text
-    assert "No bridge proposal this week — maintain." in text
-
-
-async def test_a_proposal_inside_the_window_is_shown_with_its_date(db: InvestmentDB) -> None:
-    """The positive control, and the date the render now carries — a UC9 ad-hoc
-    re-run's mid-week proposal is inside the window and must still appear."""
-    await _snapshot(db)
-    await db.command(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, proposed_allocation, "
-        "recommendation, market_context, reasoning, paper_started, trace, created_at) VALUES "
-        "('mid-1', '2026-07-22', 'reallocation', 'def-pf', '{\"SPY\": 100}', 'paper-test', "
-        "'{}', 'an ad-hoc tilt', '2026-07-22', 't', '2026-07-22T14:00:00+00:00')"
-    )
-    text = await D.build_digest(db, today=date(2026, 7, 24))
-    assert "an ad-hoc tilt" in text
-    assert "decided 2026-07-22" in text
-
-
-async def _snapshot(db: InvestmentDB) -> None:
-    """The defender's ranking row — `_latest_proposal` resolves
-    `current_allocation` off it, so the reallocation block needs one to render."""
-    await db.command(
-        "INSERT INTO framework (id, name, enabled, trace, created_at) "
-        "VALUES ('4s', 'F', 1, 't', '2026-01-01')"
-    )
-    await db.command(
-        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, defender, framework_id, "
-        "allocation, rank, sortino_rolling, calmar_rolling, market_context, recommendation, "
-        "trace) VALUES ('2026-07-20', 'def-pf', 1, '4s', '{\"SPY\": 50, \"GLD\": 50}', 1, "
-        "1.18, 1.9, '{}', 'maintain', 't')"
-    )
-
-
 def test_the_ranking_shows_sharpe_and_nav_beside_sortino_and_calmar() -> None:
     """Owner request 2026-08-12. Four indicators per row: the two the ranking
     RULE uses (Sortino then Calmar) plus Sharpe and the paper series' level."""
@@ -593,7 +492,6 @@ def test_the_ranking_shows_sharpe_and_nav_beside_sortino_and_calmar() -> None:
             {
                 "rank": 1,
                 "portfolio_id": "ms-stack",
-                "defender": 0,
                 "sortino_rolling": 1.49,
                 "sharpe_rolling": 0.98,
                 "calmar_rolling": 2.03,
@@ -617,7 +515,6 @@ def test_the_nav_column_says_it_cannot_be_compared_across_rows() -> None:
             {
                 "rank": 1,
                 "portfolio_id": "a",
-                "defender": 0,
                 "sortino_rolling": 1.0,
                 "calmar_rolling": 1.5,
                 "nav": 1511.0,
@@ -637,7 +534,6 @@ def test_a_snapshot_written_before_the_nav_column_reads_n_a() -> None:
             {
                 "rank": 1,
                 "portfolio_id": "a",
-                "defender": 0,
                 "sortino_rolling": 1.0,
                 "calmar_rolling": 1.5,
                 "nav": None,
@@ -690,7 +586,7 @@ def test_the_worker_book_is_shown_with_its_return_since_inception() -> None:
     }
     text = _digest(
         worker_book=book,
-        ranking=[{"rank": 10, "portfolio_id": "worker-portfolio", "defender": False}],
+        ranking=[{"rank": 10, "portfolio_id": "worker-portfolio"}],
     )
     assert "10. worker-portfolio: warming up" in text
     assert "Holds SHY 45 | cash 30 | IEF 25; first allocation in force 2026-11-20" in text

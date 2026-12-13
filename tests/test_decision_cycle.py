@@ -36,25 +36,7 @@ from investment.worker.result import WorkerResult
 from investment.writeback import writeback as W
 
 USER = {"max_single_asset_pct": 50.0, "max_drawdown_pct": -25.0}
-THRESHOLDS = {
-    "proposal_sortino_gap_min": 0.02,
-    "proposal_calmar_min": 1.5,
-    "proposal_min_allocation_change_pts": 5.0,
-    "proposal_max_turnover_pct": 30.0,
-    "blend_scenario_weight": 0.4,
-    "blend_favors_weight": 0.6,
-    "proposal_invariant_weight_min": 0.1,
-    "proposal_cooldown_weeks": 4.0,
-}
-
-_REALLOC = {
-    "proposed_allocation": {"SPY": 40.0, "GLD": 35.0, "IEF": 25.0},
-    "scenario_delta": {},
-    "favors_delta": {},
-    "blend_note": "0.4 tactical + 0.6 structural",
-    "supporting_invariants": ["inv-gold"],
-    "reasoning": "gold above its 7y trend and rising; tilt in",
-}
+THRESHOLDS = {}
 
 
 def _worker_output() -> dict:
@@ -94,10 +76,10 @@ async def _seed(db: InvestmentDB) -> None:
         "'2026-06-01', '2026-06-01')"
     )
     await cmd(
-        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, defender, framework_id, "
-        "allocation, rank, sortino_rolling, calmar_rolling, market_context, recommendation, "
-        "trace) VALUES ('2026-07-01', 'def-pf', 1, '4s', "
-        "'{\"SPY\": 50, \"GLD\": 25, \"IEF\": 25}', 1, 1.2, 1.6, '{}', 'maintain', 't')"
+        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, framework_id, "
+        "allocation, rank, sortino_rolling, calmar_rolling, market_context, trace) "
+        "VALUES ('2026-07-01', 'def-pf', '4s', '{\"SPY\": 50, \"GLD\": 25, \"IEF\": 25}', 1, "
+        "1.2, 1.6, '{}', 't')"
     )
     for tk, cls in (("SPY", "equities"), ("GLD", "gold-commodities"), ("IEF", "bonds")):
         await cmd(
@@ -107,21 +89,19 @@ async def _seed(db: InvestmentDB) -> None:
             c=cls,
         )
     await db.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "('def-pf', 'D', '4s', 1, 1, 'CHF', 'b', "
-        "'{\"SPY\": 50, \"GLD\": 25, \"IEF\": 25}', -25.0, 50.0, 'accumulation', 'tr', "
-        "'2026-01-01')"
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES ('def-pf', 'D', '4s', 1, 'CHF', 'b', '{\"SPY\": 50, \"GLD\": 25, \"IEF\": "
+        "25}', -25.0, 50.0, 'accumulation', 'tr', '2026-01-01')"
     )
     # The COGNITIVE BOOK the Worker reallocates (decision_cycle.WORKER_BOOK_ID).
-    # Seeded at the defender's allocation, as db/seed_data.py does: before the
+    # Seeded at the balanced book's allocation, as db/seed_data.py does: before the
     # first accepted reallocation the two are identical by construction.
     await cmd(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "('worker-book', 'Cognitive Book', '4s', 0, 1, 'CHF', 'b', "
-        "'{\"SPY\": 50, \"GLD\": 25, \"IEF\": 25}', -25.0, 50.0, 'accumulation', 'tr', "
-        "'2026-01-01')"
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES ('worker-book', 'Cognitive Book', '4s', 1, 'CHF', 'b', '{\"SPY\": 50, "
+        "\"GLD\": 25, \"IEF\": 25}', -25.0, 50.0, 'accumulation', 'tr', '2026-01-01')"
     )
     # an integrated, always-active, well-confirmed invariant the Worker can cite
     await cmd(
@@ -265,10 +245,10 @@ async def test_a_resumed_cycle_pays_and_writes_everything_once(  # type: ignore[
     thing it writes, and resumed."""
     db, pre, worker, post = rig
     await db.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "('worker-portfolio', 'W', '4s', 0, 1, 'USD', 'b', '{\"cash\": 100}', -25.0, 60.0, "
-        "'accumulation', 'tr', '2026-01-01')"
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES ('worker-portfolio', 'W', '4s', 1, 'USD', 'b', '{\"cash\": 100}', -25.0, "
+        "60.0, 'accumulation', 'tr', '2026-01-01')"
     )
     strategy = "s-test"
     await db.command(
@@ -468,13 +448,13 @@ async def test_the_readings_forecasts_are_recorded_with_it(rig) -> None:  # type
     assert rows[0]["probability"] == pytest.approx(0.6)
 
 
-def test_render_context_marks_the_defender_and_active_lighthouses() -> None:
+def test_render_context_lists_the_ranking_and_marks_active_lighthouses() -> None:
     from investment.planner.context import PlannerContext
 
     ctx = PlannerContext(
         regime={"regime_name": "Stag", "regime_type_id": "stag", "confidence": 0.7},
         global_liquidity={"level": 95.0},
-        ranking=[{"rank": 1, "portfolio_id": "def-pf", "defender": 1, "allocation": {"SPY": 100}}],
+        ranking=[{"rank": 1, "portfolio_id": "def-pf", "allocation": {"SPY": 100}}],
         scenarios=[{"strategy_id": "s1", "scenario": "bull", "probability": 60.0, "shift": 5.0}],
         top_invariants=[
             {
@@ -514,7 +494,7 @@ def test_render_context_marks_the_defender_and_active_lighthouses() -> None:
         notes="framed",
     )
     text = render_context_for_worker(ctx)
-    assert "def-pf *" in text  # defender starred
+    assert "1. def-pf " in text and "*" not in text.split("1. def-pf")[1].splitlines()[0]
     # EVERY lighthouse is rendered, and none of them is qualified for anything.
     # Until ADR-012 each line carried [CITABLE] / [not citable: <reason>] and the
     # block closed on "a reallocation MUST cite at least one of them" — teaching

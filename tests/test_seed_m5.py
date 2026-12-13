@@ -658,9 +658,9 @@ async def test_a_proposed_strategy_reaches_a_probation_verdict_on_its_own(tmp_pa
         # BORN MEASURABLE: a disabled candidate Portfolio with a real NAV series.
         candidate = writeback.candidate_portfolio_id("stagflation-candidate-v1")
         rows = await db.query(
-            "SELECT enabled, defender, allocation FROM portfolio WHERE id = :id", id=candidate
+            "SELECT enabled, allocation FROM portfolio WHERE id = :id", id=candidate
         )
-        assert (rows[0]["enabled"], rows[0]["defender"]) == (0, 0)  # invisible to the ranking
+        assert rows[0]["enabled"] == 0  # invisible to the ranking
         assert json.loads(str(rows[0]["allocation"])) == {"SPY": 50.0, "GLD": 50.0}  # the BASE book
         nav = await db.query(
             "SELECT COUNT(*) AS n FROM portfolio_nav WHERE portfolio_id = :id", id=candidate
@@ -813,12 +813,12 @@ async def test_a_portfolio_the_seed_no_longer_defines_is_disabled(tmp_path: Path
         "INSERT INTO framework (id, name, enabled, trace, created_at) "
         "VALUES ('4seasons', 'F', 1, 't', '2026-01-01')"
     )
-    for portfolio_id in ("4s-balanced-defender", "worker-book"):
+    for portfolio_id in ("4s-balanced", "worker-book"):
         await db.command(
-            "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, "
-            "benchmark, allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, "
-            "updated_at) VALUES (:id, :id, '4seasons', 0, 1, 'USD', 'b', '{}', -25.0, 50.0, "
-            "'accumulation', 't', '2026-01-01')",
+            "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+            "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+            "VALUES (:id, :id, '4seasons', 1, 'USD', 'b', '{}', -25.0, 50.0, 'accumulation', "
+            "'t', '2026-01-01')",
             id=portfolio_id,
         )
 
@@ -827,7 +827,7 @@ async def test_a_portfolio_the_seed_no_longer_defines_is_disabled(tmp_path: Path
     assert result["retired"] == ["worker-book"]
     rows = {str(r["id"]): r["enabled"] for r in await db.query("SELECT id, enabled FROM portfolio")}
     assert not rows["worker-book"]
-    assert rows["4s-balanced-defender"]  # still seeded, untouched
+    assert rows["4s-balanced"]  # still seeded, untouched
     await db.close()
 
 
@@ -841,7 +841,7 @@ async def test_retiring_is_idempotent_and_says_when_it_did_nothing(tmp_path: Pat
 
 async def test_a_retired_portfolio_keeps_its_history(tmp_path: Path) -> None:
     """DISABLED, not deleted. `portfolio_nav`, the weekly snapshots, `holds` and
-    a Proposal's `defender_id` all reference these rows; deleting would either
+    a Proposal's `book_id` all reference these rows; deleting would either
     break those references or rewrite history that was true when it was
     written."""
     db = await _throwaway(tmp_path)
@@ -850,10 +850,10 @@ async def test_a_retired_portfolio_keeps_its_history(tmp_path: Path) -> None:
         "VALUES ('4seasons', 'F', 1, 't', '2026-01-01')"
     )
     await db.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "('worker-book', 'w', '4seasons', 0, 1, 'USD', 'b', '{}', -25.0, 50.0, 'accumulation', "
-        "'t', '2026-01-01')"
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES ('worker-book', 'w', '4seasons', 1, 'USD', 'b', '{}', -25.0, 50.0, "
+        "'accumulation', 't', '2026-01-01')"
     )
     await db.append_ts_batch(
         "portfolio_nav",

@@ -145,7 +145,6 @@ async def describe_schema(db: InvestmentDB) -> str:
 PORTFOLIO_EXPOSED_FIELDS = (
     "id",
     "name",
-    "defender",
     "enabled",
     "allocation",
     "benchmark",

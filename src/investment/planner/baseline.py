@@ -151,10 +151,8 @@ def _parse_json_fields(row: dict[str, Any], fields: tuple[str, ...]) -> dict[str
 
 
 def held_assets(ranking: list[dict[str, Any]]) -> set[str]:
-    """The tickers the defender + challengers hold (docs/TASKS.md ④: "assets
-    held by defender+challengers"). Every ranked portfolio is either the
-    defender or a challenger, so the union of their allocation keys IS that
-    set. `allocation` is already parsed to a dict here."""
+    """The tickers every ranked portfolio holds: the union of their allocation
+    keys. `allocation` is already parsed to a dict here."""
     assets: set[str] = set()
     for row in ranking:
         alloc = row.get("allocation")

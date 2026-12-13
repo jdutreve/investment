@@ -87,9 +87,9 @@ async def _seed(db: InvestmentDB) -> None:
         ("2026-06-08", "challenger", 1, '{"TLT": 100}'),
     ):
         await cmd(
-            "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, defender, framework_id, "
-            "allocation, rank, market_context, recommendation, trace) "
-            "VALUES (:d, :p, 0, '4seasons', :a, :r, '{}', 'maintain', 't')",
+            "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, framework_id, "
+            "allocation, rank, market_context, trace) VALUES (:d, :p, '4seasons', :a, :r, "
+            "'{}', 't')",
             d=snapshot_date,
             p=pid,
             a=alloc,
@@ -136,9 +136,9 @@ async def _seed(db: InvestmentDB) -> None:
             w=weff,
         )
     await cmd(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, recommendation, "
-        "market_context, reasoning, trace, created_at) VALUES ('p1', '2026-06-08', 'switch', "
-        "'defender', 'monitor', '{}', 'r', 't', '2026-06-08')"
+        "INSERT INTO proposal (id, date, proposal_type, book_id, recommendation, "
+        "market_context, reasoning, trace, created_at) VALUES ('p1', '2026-06-08', "
+        "'switch', 'defender', 'monitor', '{}', 'r', 't', '2026-06-08')"
     )
 
 

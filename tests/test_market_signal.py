@@ -370,7 +370,7 @@ def test_vcit_is_under_the_overlay_against_the_measurement() -> None:
 
 
 def test_the_stack_calendar_is_where_every_sleeve_is_priced() -> None:
-    """Step 6 item 1: the stack walks its OWN clock, not the bridge defender's
+    """Step 6 item 1: the stack walks its OWN clock, not another portfolio's
     NAV index (`market_signal.stack_calendar`). The rule is the same one
     `ratios.synthesize_nav` applies — a book cannot be priced on a day one of
     its sleeves has no price — and the consequence is the record opening
@@ -833,7 +833,7 @@ def test_the_control_arm_is_seeded_and_declared_time_varying() -> None:
     assert market_signal.TREND_BASELINE_PORTFOLIO_ID in seeded
     assert market_signal.TREND_BASELINE_PORTFOLIO_ID in TIME_VARYING_PORTFOLIOS
     row = seeded[market_signal.TREND_BASELINE_PORTFOLIO_ID]
-    assert row["enabled"] and not row["defender"]
+    assert row["enabled"]
     # The seeded allocation is the frozen book, or the ranking would describe
     # the control as holding something it never holds.
     assert row["allocation"] == {

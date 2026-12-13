@@ -2,6 +2,15 @@
 
 See REVISION_NOTES.md for V1 scope, core concepts, and ranking rule.
 
+> **ADR-017 (2026-12-13): the defender role and the Dalio bridge are retired.**
+> Where this file speaks of a defender, a challenger, switch or reallocation
+> proposals, their gates, the 0.4/0.6 blend, `replay.py` or `replay_report`, it
+> describes what existed before that date. The ranking has no defender; a
+> snapshot flags `breaches_drawdown_rule`; a proposal names its `book_id`; the
+> engine every rotating book is priced on is `mechanical/book_nav.py`. The
+> schema (`db/schema.py`) is the authority.
+
+
 ## Persistence principle
 
 SQLite, single file (`~/data/investment/investment.db`), stdlib `sqlite3` —

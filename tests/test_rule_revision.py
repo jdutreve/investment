@@ -17,7 +17,7 @@ import pytest
 
 from investment.db.sqlite import InvestmentDB
 from investment.mechanical import market_signal, rule_revision
-from investment.mechanical.replay import NavMetrics
+from investment.mechanical.book_nav import NavMetrics
 
 
 @pytest.fixture

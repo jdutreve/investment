@@ -122,17 +122,10 @@ async def test_seed_steps_12_13_populate_nav_and_snapshot(tmp_path: Path) -> Non
         assert snapshot_inventory["snapshot_rows"] == len(enabled)
 
         snap_rows = await db.query(
-            "SELECT portfolio_id, defender, rank, gap_to_defender, market_context "
-            "FROM portfolio_weekly_snapshot"
+            "SELECT portfolio_id, rank, market_context FROM portfolio_weekly_snapshot"
         )
         assert len(snap_rows) == len(enabled)
         assert sorted(r["rank"] for r in snap_rows) == list(range(1, len(enabled) + 1))
-
-        defender_rows = [r for r in snap_rows if r["defender"]]
-        assert len(defender_rows) == 1
-        assert defender_rows[0]["gap_to_defender"] is None
-        challenger_rows = [r for r in snap_rows if not r["defender"]]
-        assert all(r["gap_to_defender"] is not None for r in challenger_rows)
 
         # No RegimeEvent was ever appended in this fixture (no regime.detect()
         # call) -> market_context degrades gracefully to a null regime rather

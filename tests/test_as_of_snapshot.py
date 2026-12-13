@@ -80,10 +80,10 @@ async def _seed(db: InvestmentDB) -> None:
     # A portfolio carrying 2026 indicators, and a FAVORS edge aggregating 35y —
     # neither row has a date of its own, so only a repair can reach them.
     await cmd(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, "
-        "benchmark, allocation, max_drawdown_rule, max_single_asset_pct, phase, "
-        "sortino_rolling, return_1y, trace, updated_at) VALUES ('pf', 'P', 'fw', 1, 1, 'USD', "
-        "'SPY', '{}', -15, 40, 'accumulation', 1.849, 0.31, 'tr', '2026-07-15')"
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, sortino_rolling, "
+        "return_1y, trace, updated_at) VALUES ('pf', 'P', 'fw', 1, 'USD', 'SPY', '{}', "
+        "-15, 40, 'accumulation', 1.849, 0.31, 'tr', '2026-07-15')"
     )
 
     # A strategy + backtests hanging off the visible and the invisible regime.
@@ -344,9 +344,9 @@ async def test_advancing_leaves_the_agents_own_history_alone(live: Path, tmp_pat
 
     db = InvestmentDB(dest)
     await db.command(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, proposed_allocation, "
-        "recommendation, market_context, reasoning, trace, created_at) VALUES "
-        "('p1', '2008-10-01', 'market-signal', 'pf', '{\"IEF\": 60}', 'paper-test', '{}', 'r', "
+        "INSERT INTO proposal (id, date, proposal_type, book_id, proposed_allocation, "
+        "recommendation, market_context, reasoning, trace, created_at) VALUES ('p1', "
+        "'2008-10-01', 'market-signal', 'pf', '{\"IEF\": 60}', 'paper-test', '{}', 'r', "
         "'tr', '2008-10-01')"
     )
     await db.close()

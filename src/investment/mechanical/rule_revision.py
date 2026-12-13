@@ -40,7 +40,7 @@ import pandas as pd
 
 from investment.db.sqlite import InvestmentDB
 from investment.mechanical import market_signal, ratios
-from investment.mechanical.replay import NavMetrics
+from investment.mechanical.book_nav import NavMetrics
 
 # The five answers a measurement can give. A Literal rather than a bare str so
 # a caller that maps over them (`writeback`, `render`, the digest alert) fails

@@ -280,7 +280,7 @@ async def _retire_removed_portfolios(db: InvestmentDB) -> dict[str, Any]:
 
     DISABLED, NOT DELETED, and the distinction is deliberate. `portfolio_nav`,
     `portfolio_weekly_snapshot`, `holds` and `designed_for` all reference these
-    rows, and a Proposal may name one as its `defender_id`; deleting would
+    rows, and a Proposal may name one as its `book_id`; deleting would
     either break those references or silently rewrite history that was true when
     it was written. Disabling removes it from every forward-looking read — the
     ranking, the valuation, the Worker's context — and leaves the record intact.
@@ -399,8 +399,7 @@ async def _seed_scenarios(db: InvestmentDB) -> int:
 
 
 async def _seed_portfolios(db: InvestmentDB) -> int:
-    """Step 8 — exactly one defender=true (mechanically enforced by the
-    partial unique index ux_portfolio_defender); + HOLDS + DESIGNED_FOR.
+    """Step 8 — the portfolios, + HOLDS + DESIGNED_FOR.
 
     A TIME-VARYING portfolio's `allocation` is STATE, not seed config: for
     `ms-stack` it records the BOOK IN FORCE (which book the strategy is in — not
@@ -769,8 +768,7 @@ async def _seed_portfolio_nav(db: InvestmentDB) -> dict[str, Any]:
         result = await ratios.backfill_nav(db, _vertex_id(pf), allocation, window, cost)
         results[_vertex_id(pf)] = dataclasses.asdict(result)
 
-    # The rotating arms LAST: they read the trading calendar off the defender's
-    # NAV index, so the static series above must exist first.
+    # The rotating arms LAST.
     #
     # THE CONTROL ARM IS BUILT FIRST AND UNCONDITIONALLY, because it needs no
     # signal series at all — it freezes a book and runs the price overlay, so

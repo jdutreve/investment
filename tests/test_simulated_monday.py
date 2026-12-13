@@ -25,16 +25,7 @@ from investment.telegram.digest import build_digest
 from investment.worker.agent import build_worker_agent
 
 USER = {"max_single_asset_pct": 50.0, "max_drawdown_pct": -25.0}
-THRESHOLDS = {
-    "proposal_sortino_gap_min": 0.02,
-    "proposal_calmar_min": 1.5,
-    "proposal_min_allocation_change_pts": 5.0,
-    "proposal_max_turnover_pct": 30.0,
-    "blend_scenario_weight": 0.4,
-    "blend_favors_weight": 0.6,
-    "proposal_invariant_weight_min": 0.1,
-    "proposal_cooldown_weeks": 4.0,
-}
+THRESHOLDS = {}
 
 
 class _StubEmbedder:
@@ -44,7 +35,7 @@ class _StubEmbedder:
 
 async def _seed(db: InvestmentDB) -> None:
     """The state the 08:00-08:55 mechanical jobs would have left: a current
-    regime, a ranked defender snapshot, the tradable universe, and an
+    regime, a ranked snapshot, the tradable universe, and an
     integrated invariant the Worker can lean on."""
 
     async def cmd(stmt: str, **p: object) -> None:
@@ -64,19 +55,18 @@ async def _seed(db: InvestmentDB) -> None:
         "'[\"CPI up\"]', 78.0, 't', '2026-06-01', '2026-06-01')"
     )
     await cmd(
-        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, defender, framework_id, "
-        "allocation, rank, sortino_rolling, calmar_rolling, market_context, recommendation, "
-        "trace) VALUES ('2026-07-20', 'def-pf', 1, '4s', "
-        "'{\"SPY\": 50, \"GLD\": 25, \"IEF\": 25}', 1, 1.18, 1.9, '{}', 'maintain', 't')"
+        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, framework_id, "
+        "allocation, rank, sortino_rolling, calmar_rolling, market_context, trace) "
+        "VALUES ('2026-07-20', 'def-pf', '4s', '{\"SPY\": 50, \"GLD\": 25, \"IEF\": 25}', 1, "
+        "1.18, 1.9, '{}', 't')"
     )
     # The cognitive book the Worker reallocates (decision_cycle.WORKER_BOOK_ID),
-    # seeded at the defender's allocation as db/seed_data.py does.
+    # seeded at the balanced book's allocation as db/seed_data.py does.
     await cmd(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "('worker-book', 'Cognitive Book', '4s', 0, 1, 'CHF', 'b', "
-        "'{\"SPY\": 50, \"GLD\": 25, \"IEF\": 25}', -25.0, 50.0, 'accumulation', 'tr', "
-        "'2026-01-01')"
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES ('worker-book', 'Cognitive Book', '4s', 1, 'CHF', 'b', '{\"SPY\": 50, "
+        "\"GLD\": 25, \"IEF\": 25}', -25.0, 50.0, 'accumulation', 'tr', '2026-01-01')"
     )
     for tk, cls in (("SPY", "equities"), ("GLD", "gold-commodities"), ("IEF", "bonds")):
         await cmd(
@@ -172,4 +162,4 @@ async def test_simulated_monday_runs_the_chain_and_emits_a_digest(db: Investment
     # the digest is readable and complete
     digest = holder["digest"]
     assert "Regime: Stagflation since 2026-06-01 (signal strength 78/100" in digest
-    assert "def-pf: Sortino 1.18 ★ (defender)" in digest
+    assert "def-pf: Sortino 1.18  Sharpe" in digest

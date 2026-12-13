@@ -86,7 +86,6 @@ export interface Overview {
   global_liquidity: Row;
   ranking: Row[];
   invariants: Row[];
-  proposal: Row | null;
   alerts: Alert[];
   stack: Row | null;
   market_signal: Row | null;

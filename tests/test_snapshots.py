@@ -29,7 +29,6 @@ TIEBREAK_WINDOW = 0.02
 def _row(
     portfolio_id: str,
     *,
-    defender: bool = False,
     sortino: float | None = 1.0,
     calmar: float | None = 2.0,
     max_drawdown: float | None = -0.1,
@@ -38,7 +37,6 @@ def _row(
 ) -> ValuationRow:
     return ValuationRow(
         portfolio_id=portfolio_id,
-        defender=defender,
         framework_id="4seasons",
         designed_regime_type_id=None,
         primary_strategy_id=None,
@@ -62,7 +60,7 @@ def _row(
 
 def test_rank_by_sortino_desc_when_gap_exceeds_window() -> None:
     rows = [
-        _row("low", defender=True, sortino=0.5),
+        _row("low", sortino=0.5),
         _row("high", sortino=1.5),
         _row("mid", sortino=1.0),
     ]
@@ -74,21 +72,21 @@ def test_rank_by_sortino_desc_when_gap_exceeds_window() -> None:
 def test_tiebreak_within_window_uses_calmar_desc() -> None:
     # sortino gap 0.01 < 0.02 window -> tie-break on calmar.
     rows = [
-        _row("defender", defender=True, sortino=1.00, calmar=1.5),
+        _row("veteran", sortino=1.00, calmar=1.5),
         _row("higher_calmar", sortino=1.01, calmar=3.0),
         _row("lower_calmar", sortino=0.99, calmar=1.2),
     ]
     ranked = rank_portfolios(rows, TIEBREAK_WINDOW)
     assert [rr.row.portfolio_id for rr in ranked] == [
         "higher_calmar",
-        "defender",
+        "veteran",
         "lower_calmar",
     ]
 
 
 def test_final_tiebreak_is_max_drawdown_less_negative_wins() -> None:
     rows = [
-        _row("defender", defender=True, sortino=1.0, calmar=2.0, max_drawdown=-0.10),
+        _row("veteran", sortino=1.0, calmar=2.0, max_drawdown=-0.10),
         # Same sortino (within window) AND same calmar -> max_drawdown decides.
         _row("shallower_dd", sortino=1.005, calmar=2.0, max_drawdown=-0.05),
         _row("deeper_dd", sortino=1.005, calmar=2.0, max_drawdown=-0.20),
@@ -96,7 +94,7 @@ def test_final_tiebreak_is_max_drawdown_less_negative_wins() -> None:
     ranked = rank_portfolios(rows, TIEBREAK_WINDOW)
     assert [rr.row.portfolio_id for rr in ranked] == [
         "shallower_dd",
-        "defender",
+        "veteran",
         "deeper_dd",
     ]
 
@@ -105,12 +103,12 @@ def test_a_low_calmar_does_not_move_a_row() -> None:
     """2026-11-29: spy-USD, third on Sortino, was ranked last for a Calmar of
     0.98 (owner: too penalising)."""
     rows = [
-        _row("defender", defender=True, sortino=0.1, calmar=1.5),
+        _row("veteran", sortino=0.1, calmar=1.5),
         _row("best_sortino", sortino=5.0, calmar=0.9),
         _row("ok", sortino=0.5, calmar=1.2),
     ]
     ranked = rank_portfolios(rows, TIEBREAK_WINDOW)
-    assert [rr.row.portfolio_id for rr in ranked] == ["best_sortino", "ok", "defender"]
+    assert [rr.row.portfolio_id for rr in ranked] == ["best_sortino", "ok", "veteran"]
 
 
 def test_a_record_too_short_to_compare_comes_last_until_it_is_long_enough() -> None:
@@ -120,28 +118,12 @@ def test_a_record_too_short_to_compare_comes_last_until_it_is_long_enough() -> N
         rows = [
             _row("young", sortino=9.0, calmar=9.0, observations=observations),
             _row("newer", sortino=8.0, observations=1),
-            _row("defender", defender=True, sortino=-1.0, calmar=0.1),
+            _row("veteran", sortino=-1.0, calmar=0.1),
         ]
         return [rr.row.portfolio_id for rr in rank_portfolios(rows, TIEBREAK_WINDOW)]
 
-    assert order(COMPARABLE_OBS - 1) == ["defender", "young", "newer"]
-    assert order(COMPARABLE_OBS) == ["young", "defender", "newer"]
-
-
-def test_gap_to_defender_null_only_for_defender() -> None:
-    rows = [
-        _row("defender", defender=True, sortino=1.0, calmar=2.0, max_drawdown=-0.10),
-        _row("challenger", sortino=1.5, calmar=2.5, max_drawdown=-0.05),
-    ]
-    ranked = rank_portfolios(rows, TIEBREAK_WINDOW)
-    defender_row = next(rr for rr in ranked if rr.row.defender)
-    challenger_row = next(rr for rr in ranked if not rr.row.defender)
-
-    assert defender_row.gap_to_defender is None
-    assert challenger_row.gap_to_defender is not None
-    assert challenger_row.gap_to_defender["sortino_rolling"] == pytest.approx(0.5)
-    assert challenger_row.gap_to_defender["calmar_rolling"] == pytest.approx(0.5)
-    assert challenger_row.gap_to_defender["max_drawdown"] == pytest.approx(0.05)
+    assert order(COMPARABLE_OBS - 1) == ["veteran", "young", "newer"]
+    assert order(COMPARABLE_OBS) == ["young", "veteran", "newer"]
 
 
 def test_sortino_chain_is_grouped_against_the_leader_not_pairwise() -> None:
@@ -153,7 +135,7 @@ def test_sortino_chain_is_grouped_against_the_leader_not_pairwise() -> None:
     0.03 below the leader so opens its own group — and A ranks last despite
     having the best Calmar, because it is NOT tied with the leader."""
     rows = [
-        _row("A_low_sortino_best_calmar", defender=True, sortino=1.00, calmar=9.0),
+        _row("A_low_sortino_best_calmar", sortino=1.00, calmar=9.0),
         _row("B_mid", sortino=1.015, calmar=2.0),
         _row("C_top", sortino=1.03, calmar=1.5),
     ]
@@ -170,7 +152,7 @@ def test_ranking_is_invariant_to_input_order() -> None:
     within-window comparator could not guarantee, and what the Phase 9 replay
     needs (M6 calibrates thresholds on this output)."""
     rows = [
-        _row("defender", defender=True, sortino=1.00, calmar=9.0),
+        _row("veteran", sortino=1.00, calmar=9.0),
         _row("b", sortino=1.015, calmar=2.0),
         _row("c", sortino=1.03, calmar=1.5),
         _row("d", sortino=1.04, calmar=3.0),
@@ -183,11 +165,6 @@ def test_ranking_is_invariant_to_input_order() -> None:
         assert got == expected, f"ranking changed under input permutation: {got} != {expected}"
 
 
-def test_rank_portfolios_requires_a_defender() -> None:
-    with pytest.raises(ValueError, match="defender"):
-        rank_portfolios([_row("only")], TIEBREAK_WINDOW)
-
-
 def test_rank_portfolios_empty_input() -> None:
     assert rank_portfolios([], TIEBREAK_WINDOW) == []
 
@@ -198,16 +175,16 @@ USER_CAPS = {"max_drawdown_pct": -25.0, "max_single_asset_pct": 50.0}
 
 
 def test_a_drawdown_breach_excludes_without_moving_the_row() -> None:
-    """The rule is "keeps the row ranked but excludes it from defender role and
-    proposal candidacy" — so the flag must NOT reorder anything. The breaching
+    """The rule keeps a breaching row ranked — so the flag must NOT reorder
+    anything. The breaching
     row here has the best Sortino and Calmar and stays rank 1."""
     rows = [
         _row("deep", sortino=2.0, calmar=3.0, max_drawdown=-0.40),
-        _row("shallow", defender=True, sortino=1.0, calmar=2.0, max_drawdown=-0.05),
+        _row("shallow", sortino=1.0, calmar=2.0, max_drawdown=-0.05),
     ]
     ranked = rank_portfolios(rows, TIEBREAK_WINDOW, USER_CAPS)
     assert [rr.row.portfolio_id for rr in ranked] == ["deep", "shallow"]
-    assert [rr.excluded_from_candidacy for rr in ranked] == [True, False]
+    assert [rr.breaches_drawdown_rule for rr in ranked] == [True, False]
 
 
 def test_the_exclusion_binds_on_the_stricter_of_user_and_portfolio_rules() -> None:
@@ -217,10 +194,10 @@ def test_the_exclusion_binds_on_the_stricter_of_user_and_portfolio_rules() -> No
     them (CLAUDE.md "Binding caps": per-portfolio rules may only be STRICTER)."""
     rows = [
         _row("own_stricter_rule", max_drawdown=-0.18, max_drawdown_rule=-15.0),
-        _row("user_rule_only", defender=True, max_drawdown=-0.18),
+        _row("user_rule_only", max_drawdown=-0.18),
     ]
     ranked = {
-        rr.row.portfolio_id: rr.excluded_from_candidacy
+        rr.row.portfolio_id: rr.breaches_drawdown_rule
         for rr in rank_portfolios(rows, TIEBREAK_WINDOW, USER_CAPS)
     }
     assert ranked == {"own_stricter_rule": True, "user_rule_only": False}
@@ -232,20 +209,20 @@ def test_the_same_row_flips_when_the_cap_moves() -> None:
     (-15 -> -25, ADR-007) and the live DB holds a -18.37% row written across
     that change. A digest that re-derived the flag would re-judge July under
     December's rule."""
-    row = [_row("d", defender=True, max_drawdown=-0.18)]
+    row = [_row("d", max_drawdown=-0.18)]
     assert rank_portfolios(row, TIEBREAK_WINDOW, {**USER_CAPS, "max_drawdown_pct": -15.0})[
         0
-    ].excluded_from_candidacy
-    assert not rank_portfolios(row, TIEBREAK_WINDOW, USER_CAPS)[0].excluded_from_candidacy
+    ].breaches_drawdown_rule
+    assert not rank_portfolios(row, TIEBREAK_WINDOW, USER_CAPS)[0].breaches_drawdown_rule
 
 
 def test_unmeasured_and_capless_rows_assert_nothing() -> None:
     """ "Unmeasured is not bad" (gates.drawdown_ok), and a ranking run with no
     user_profile in hand must not silently certify compliance either."""
-    unmeasured = _row("no_indicator", defender=True, max_drawdown=None)
-    assert not rank_portfolios([unmeasured], TIEBREAK_WINDOW, USER_CAPS)[0].excluded_from_candidacy
-    deep = _row("deep", defender=True, max_drawdown=-0.40)
-    assert not rank_portfolios([deep], TIEBREAK_WINDOW)[0].excluded_from_candidacy
+    unmeasured = _row("no_indicator", max_drawdown=None)
+    assert not rank_portfolios([unmeasured], TIEBREAK_WINDOW, USER_CAPS)[0].breaches_drawdown_rule
+    deep = _row("deep", max_drawdown=-0.40)
+    assert not rank_portfolios([deep], TIEBREAK_WINDOW)[0].breaches_drawdown_rule
 
 
 # -- persistence: the flag and its reason survive the write ------------------
@@ -263,20 +240,19 @@ async def db(tmp_path: Path) -> AsyncIterator[InvestmentDB]:
         "max_drawdown_pct, max_single_asset_pct, created_at, updated_at) VALUES ('u', 'CHF', "
         "'all-weather-USD', 'accumulation', 12, -25.0, 50.0, '2026-01-01', '2026-01-01')"
     )
-    # A defender inside every rule, and a challenger at -18%: inside the user's
-    # -25% but breaching its OWN -15% rule — the live bridge's exact shape.
-    for pid, defender, rule, dd, calmar in (
-        ("keeper", 1, -15.0, -0.05, 2.0),
-        ("breacher", 0, -15.0, -0.18, 3.0),
+    # One portfolio inside every rule, and one at -18%: inside the user's -25%
+    # but breaching its OWN -15% rule.
+    for pid, rule, dd, calmar in (
+        ("keeper", -15.0, -0.05, 2.0),
+        ("breacher", -15.0, -0.18, 3.0),
     ):
         await conn.command(
-            "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, "
-            "benchmark, allocation, max_drawdown_rule, max_single_asset_pct, phase, "
-            "sortino_rolling, calmar_rolling, max_drawdown, trace, updated_at) VALUES "
-            "(:id, 'n', '4s', :d, 1, 'CHF', 'b', '{\"SPY\": 100}', :rule, 50.0, "
-            "'accumulation', 1.0, :calmar, :dd, 't', '2026-01-01')",
+            "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+            "allocation, max_drawdown_rule, max_single_asset_pct, phase, sortino_rolling, "
+            "calmar_rolling, max_drawdown, trace, updated_at) VALUES (:id, 'n', '4s', 1, "
+            "'CHF', 'b', '{\"SPY\": 100}', :rule, 50.0, 'accumulation', 1.0, :calmar, :dd, "
+            "'t', '2026-01-01')",
             id=pid,
-            d=defender,
             rule=rule,
             dd=dd,
             calmar=calmar,
@@ -293,17 +269,17 @@ async def test_build_snapshot_persists_the_exclusion_and_its_reason(db: Investme
     rows = {
         str(r["portfolio_id"]): r
         for r in await db.query(
-            "SELECT portfolio_id, rank, excluded_from_candidacy, trace "
+            "SELECT portfolio_id, rank, breaches_drawdown_rule, trace "
             "FROM portfolio_weekly_snapshot"
         )
     }
     # flagged, and NOT moved: the breacher's better Calmar still wins rank 1
-    assert rows["breacher"]["excluded_from_candidacy"] == 1
+    assert rows["breacher"]["breaches_drawdown_rule"] == 1
     assert rows["breacher"]["rank"] == 1
-    assert rows["keeper"]["excluded_from_candidacy"] == 0
+    assert rows["keeper"]["breaches_drawdown_rule"] == 0
     # the per-row trace carries the reason, not one sentence copied batch-wide
     assert "-18.0% breaches the binding -15% rule" in str(rows["breacher"]["trace"])
-    assert "excluded from defender role and proposal candidacy" in str(rows["breacher"]["trace"])
+    assert "(the row keeps its rank)" in str(rows["breacher"]["trace"])
     assert "breaches" not in str(rows["keeper"]["trace"])
 
 

@@ -43,18 +43,14 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 
+import pandas as pd
 from pydantic_ai import Agent
 
 from investment.db.as_of_snapshot import advance_as_of_snapshot, build_as_of_snapshot
 from investment.db.sqlite import InvestmentDB
 from investment.decision_cycle import UC8Result, run_decision_cycle
 from investment.mechanical.as_of_cycle import AsOfCycle, run_as_of_cycle
-from investment.mechanical.replay import (
-    EPISODES,
-    ReplayInputs,
-    _book_calendar,
-    decision_dates,
-)
+from investment.mechanical.book_nav import EPISODES, decision_dates
 from investment.planner.context import PlannerContext
 from investment.planner.post import PlannerPost
 from investment.planner.pre import PlannerPre
@@ -179,7 +175,7 @@ async def run_agentic_episode(
     name: str,
     opens: date,
     closes: date,
-    inputs: ReplayInputs,
+    calendar: pd.DatetimeIndex,
     make_agents: Callable[[InvestmentDB], CognitiveAgents],
     system_thresholds: dict[str, float],
 ) -> EpisodeResult:
@@ -200,7 +196,6 @@ async def run_agentic_episode(
     connection the snapshot exists to replace — the leak would have been total
     and silent, since every query would still have answered.
     """
-    calendar = _book_calendar(inputs)
     dates = decision_dates(calendar, opens, closes, "monthly")
     if not dates:
         raise ValueError(f"episode {name}: no decision date in {opens}..{closes}")
@@ -586,7 +581,7 @@ async def _run_all(scratch: Path | None = None, out: Path | None = None) -> list
     missing on the run that mattered."""
     from investment.config import Settings
     from investment.corpus.embedding import InProcessEmbedder
-    from investment.mechanical.replay import load_inputs
+    from investment.mechanical.market_signal import load_series
     from investment.worker.agent import build_worker_agent
 
     settings = Settings()  # type: ignore[call-arg]  # pydantic-settings fills from .env
@@ -598,7 +593,8 @@ async def _run_all(scratch: Path | None = None, out: Path | None = None) -> list
     out = out or scratch / "report.txt"
 
     db = InvestmentDB(live)
-    inputs = await load_inputs(db)
+    # The stack's own trading calendar: the dates its decisions are taken on.
+    calendar = (await load_series(db)).calendar
     rows = await db.query("SELECT key, value FROM system_thresholds")
     system_thresholds = {str(r["key"]): float(r["value"]) for r in rows}
     await db.close()
@@ -641,7 +637,7 @@ async def _run_all(scratch: Path | None = None, out: Path | None = None) -> list
                     name=name,
                     opens=opens,
                     closes=closes,
-                    inputs=inputs,
+                    calendar=calendar,
                     make_agents=make_agents,
                     system_thresholds=system_thresholds,
                 )

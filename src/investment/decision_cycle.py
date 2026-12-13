@@ -467,10 +467,9 @@ def render_context_for_worker(context: PlannerContext) -> str:
 
     lines += [
         "",
-        "RANKED PORTFOLIOS (defender marked *):",
+        "RANKED PORTFOLIOS:",
     ]
     for row in context.ranking:
-        star = " *" if row.get("defender") else ""
         alloc = _allocation(row) if row.get("allocation") else {}
         # THE SCORES ARE IN THE DIGEST ABOVE when it is in the context (owner,
         # 2026-11-03: trim the context); what only this list says is what each
@@ -481,7 +480,7 @@ def render_context_for_worker(context: PlannerContext) -> str:
             else f"sortino={row.get('sortino_rolling')} calmar={row.get('calmar_rolling')} "
             f"maxDD={row.get('max_drawdown')} "
         )
-        lines.append(f"  {row.get('rank')}. {row.get('portfolio_id')}{star} {scores}alloc={alloc}")
+        lines.append(f"  {row.get('rank')}. {row.get('portfolio_id')} {scores}alloc={alloc}")
     lines.append("")
     lines.append("SCENARIOS (probability, week-over-week shift):")
     for sc in context.scenarios:

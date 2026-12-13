@@ -1,7 +1,6 @@
 """Weekly digest render (docs/TASKS.md Task 6bis.1; template in docs/EXAMPLE.md
 Steps 8A/8B). Renders the weekly digest as text — regime header, ranked
-table with the defender starred, key invariants, the proposal block
-(reallocation old->new or switch), the scoreboard, and the defender's returns.
+table, the market-signal decision, the stack's standing and the attribution.
 
 PERCENT FORMATTING HAPPENS HERE ONLY (docs/TASKS.md Task 6bis.1): every other
 layer keeps decimal fractions; the presentation edge is the single place a
@@ -11,7 +10,7 @@ reads as weights, not percentages — matching the EXAMPLE template).
 
 import dataclasses
 import json
-from datetime import date, timedelta
+from datetime import date
 from typing import Any, TypedDict
 
 from investment.chain import ERROR_EVENT
@@ -64,10 +63,6 @@ from investment.writeback.writeback import MARKET_SIGNAL_EVENT
 # The invariants the digest lists: the heaviest lit lighthouses, not the whole
 # corpus (docs/EXAMPLE.md Step 8A shows a handful).
 DIGEST_INVARIANTS = 5
-# How far back the digest's BRIDGE proposal slot looks. One week, because the
-# digest is weekly and the slot means "what was decided for this digest" — a
-# UC9 ad-hoc re-run's mid-week proposal is inside it, a past Monday's is not.
-DIGEST_PROPOSAL_WINDOW_DAYS = 7
 
 
 def pct(fraction: float | None, *, signed: bool = False) -> str:
@@ -192,23 +187,22 @@ def _ranking_block(ranking: list[dict[str, Any]]) -> list[str]:
         "   (a record under 36 months is ranked after the others: not comparable yet)",
     ]
     for row in ranking:
-        star = " ★ (defender)" if row.get("defender") else ""
         sortino = row.get("sortino_rolling")
         calmar = row.get("calmar_rolling")
         line = (
             f"   {row.get('rank')}. {row.get('portfolio_id')}: "
-            f"Sortino {sortino:.2f}{star}  Sharpe {_num(row.get('sharpe_rolling'))}  "
+            f"Sortino {sortino:.2f}  Sharpe {_num(row.get('sharpe_rolling'))}  "
             f"Calmar {calmar:.1f}  NAV {_nav(row.get('nav'))}"
             if isinstance(sortino, int | float) and isinstance(calmar, int | float)
-            else f"   {row.get('rank')}. {row.get('portfolio_id')}{star}: "
+            else f"   {row.get('rank')}. {row.get('portfolio_id')}: "
             "warming up — under a quarter of record, no annualized indicator yet"
         )
         # NULL on rows written before the column existed reads as "not
         # recorded" and prints nothing — distinct from 0, "measured, compliant".
-        if row.get("excluded_from_candidacy"):
+        if row.get("breaches_drawdown_rule"):
             dd = row.get("max_drawdown")
             measured = f" (drawdown {pct(dd)})" if isinstance(dd, int | float) else ""
-            line += f" ⛔ excluded from defender role and proposal candidacy{measured}"
+            line += f" ⛔ breaches the drawdown rule{measured}"
         lines.append(line)
         # THE RETURNS ARE ON EVERY CHANNEL (owner, 2026-08-15), reversing the
         # 2026-08-12 decision that made them mail-only. That decision was
@@ -222,11 +216,9 @@ def _ranking_block(ranking: list[dict[str, Any]]) -> list[str]:
         #
         # On their own line, not appended above: the row already carries four
         # indicators, and six figures on one line runs past 130 characters and
-        # wraps unpredictably. The defender block has always done it this way.
+        # wraps unpredictably.
         #
-        # Only the windows asked for (6m, 1y, 3y): 3m is noise at this cadence,
-        # and 5y stays on the defender line — the one row where a five-year
-        # record exists for every portfolio it is compared against.
+        # Only the windows asked for (6m, 1y, 3y): 3m is noise at this cadence.
         horizons = [
             f"{label} {pct(row.get(key), signed=True)}"
             for label, key in (("6m", "return_6m"), ("1y", "return_1y"), ("3y", "return_3y"))
@@ -272,15 +264,9 @@ def _market_signal_block(
     Proposal row.
 
     WHY THE JOURNAL. The adopted strategy decides every month but emits a
-    Proposal only on the ~3 months a year it moves, and the bridge's UC8 can
-    emit a reallocation on the same Monday. Reading this block off
-    `_latest_proposal` therefore lost the decision twice over: on every holding
-    month (no proposal exists) and — worse — on a moving month, where the 09:00
-    reallocation has the later `created_at` and won the single ORDER BY slot.
-    The months the digest dropped were exactly the months the owner had an order
-    to place. The journal has one row per decision date, moved or not, blocked or
-    not, so this block is now unconditional and the proposal slot below stays the
-    bridge's.
+    Proposal only on the ~3 months a year it moves, so reading this block off
+    the latest Proposal lost every holding month. The journal has one row per
+    decision date, moved or not, blocked or not, so this block is unconditional.
 
     Shows the two signal comparisons and the overlay reads, not just the
     resulting book: the owner places these orders by hand and is entitled to see
@@ -738,28 +724,6 @@ def _g(value: Any) -> str:
     return "n/a" if not isinstance(value, int | float) else f"{value:.2f}"
 
 
-def _proposal_block(proposal: dict[str, Any] | None) -> list[str]:
-    """The BRIDGE's proposal slot. Market-signal proposals are deliberately not
-    routed here — they are rendered by `_market_signal_block` off their journal,
-    so the two paths cannot compete for one slot.
-
-    THE REALLOCATION BRANCH IS GONE (ADR-012): the Worker does not allocate, so
-    nothing mints a `reallocation` row any more and rendering one was rendering
-    a state the system can no longer reach. The switch branch is kept as it
-    was — no live cycle emits a switch either since ADR-007, but that is a
-    separate piece of deadwood with a separate history, and folding the two
-    into one deletion would bury it."""
-    if proposal is None:
-        return ["", "🟢 No bridge proposal this week — maintain."]
-    return [
-        "",
-        f"🔀 Switch proposal ({proposal.get('recommendation', 'monitor')}), "
-        f"decided {proposal.get('date', '?')}: "
-        f"{proposal.get('challenger_id')} over {proposal.get('defender_id')}",
-        f"   Why: {proposal.get('reasoning', '')}",
-    ]
-
-
 def _attribution_block(attribution: dict[str, Any] | None) -> list[str]:
     """WHAT THE SIGNAL LAYER EARNED, rendered from the newest
     `SignalAttributionEvent` (`mechanical/attribution.py`).
@@ -902,7 +866,6 @@ def render_digest(
     global_liquidity: dict[str, Any],
     ranking: list[dict[str, Any]],
     invariants: list[dict[str, Any]],
-    proposal: dict[str, Any] | None,
     alerts: list[Alert] | None = None,
     stack: dict[str, Any] | None = None,
     market_signal: dict[str, Any] | None = None,
@@ -918,11 +881,6 @@ def render_digest(
     """The full weekly digest as text (docs/EXAMPLE.md Steps 8A/8B). All the
     percent formatting lives in the block helpers; the inputs are decimal
     fractions.
-
-    `market_signal` (the ADOPTED path's latest journalled decision) and
-    `proposal` (the RETAINED BRIDGE's latest switch/reallocation) are separate
-    inputs on purpose — see `_market_signal_block`. The adopted path is rendered
-    FIRST, above the bridge's slot, because it is the one the owner acts on.
 
     ONE RENDERING, EVERY CHANNEL. A `row_returns` flag used to withhold the
     per-row returns from Telegram to save a message (owner, 2026-08-12);
@@ -940,7 +898,6 @@ def render_digest(
         ),
         _stack_block(stack),
         _attribution_block(signal_attribution),
-        _proposal_block(proposal),
     ]
     return "\n".join(line for block in blocks for line in block)
 
@@ -958,71 +915,6 @@ def _json_map(raw: Any) -> dict[str, Any]:
     except json.JSONDecodeError:
         return {}
     return parsed if isinstance(parsed, dict) else {}
-
-
-async def _latest_proposal(
-    db: InvestmentDB, ranking: list[dict[str, Any]], today: date
-) -> dict[str, Any] | None:
-    """The BRIDGE proposal for THIS WEEK: the most recent switch or reallocation
-    inside `DIGEST_PROPOSAL_WINDOW_DAYS` of `today`, resolved into what
-    `_proposal_block` reads. A reallocation needs `current_allocation` — the
-    allocation it moves AWAY from, which lives on the defender's snapshot row,
-    not on the Proposal (the vertex stores the target and the diff).
-
-    WINDOWED, and it was not. The query took the latest bridge proposal in the
-    whole ledger, so once ANY had ever been emitted the digest reprinted it every
-    Monday, undated, under "🔧 Reallocation proposal (paper-test)" — a months-old
-    tilt rendered indistinguishably from one decided that morning, on the page
-    the owner places orders from. "No bridge proposal this week" could then only
-    appear on a DB that had never proposed anything, which is not what that line
-    says. Under ADR-007 the bridge proposes rarely, so the stale case was the
-    common one, and the digest's own reader is the person placing the orders.
-
-    The window is a DATE window rather than "at or after the current ranking",
-    which was the first attempt: that ties the proposal slot to whether an
-    unrelated job wrote a snapshot, and its failure mode is dropping a proposal
-    the owner should see — the same class of defect, entering from the other
-    side. The date answers the question directly and depends on nothing else.
-
-    MARKET-SIGNAL ROWS ARE EXCLUDED. They are rendered from their journal by
-    `_market_signal_block`; leaving them in this ORDER BY meant the two paths
-    raced for one slot, and on a moving month the 09:00 reallocation's later
-    `created_at` beat the 08:55 decision — hiding the only order the owner
-    actually had to place."""
-    rows = await db.query(
-        "SELECT * FROM proposal WHERE proposal_type != 'market-signal' AND date >= :d "
-        "ORDER BY date DESC, created_at DESC LIMIT 1",
-        d=(today - timedelta(days=DIGEST_PROPOSAL_WINDOW_DAYS)).isoformat(),
-    )
-    if not rows:
-        return None
-    proposal = dict(rows[0])
-    proposal["proposed_allocation"] = _json_map(proposal.get("proposed_allocation"))
-    current = next(
-        (r for r in ranking if str(r.get("portfolio_id")) == str(proposal.get("defender_id"))),
-        None,
-    )
-    proposal["current_allocation"] = _json_map(current.get("allocation")) if current else {}
-    # PREFER THE PROPOSAL'S OWN DIFF. The ranking lookup above is a weekly run
-    # photograph and misses the target entirely once it is not a ranked
-    # defender — and worse, between 2026-08-08 and ADR-012 an accepted
-    # reallocation MOVED the book it targeted (`writeback._commit_reallocation`,
-    # deleted with the rest of the cognitive path), so by digest time the
-    # portfolio row already held the NEW allocation and any "before" read from
-    # live state rendered a change of nothing. The rows this renders are now
-    # historical, which makes the reconstruction below more necessary rather
-    # than less: nothing will ever recompute them.
-    #
-    # `gap.allocation_diff` is written inside the same transaction as the
-    # proposal and is immutable, so `current = proposed - diff` is the one
-    # reconstruction that cannot go stale.
-    diff = _json_map(proposal.get("gap")).get("allocation_diff")
-    if isinstance(diff, dict):
-        proposed = proposal["proposed_allocation"]
-        proposal["current_allocation"] = {
-            t: float(proposed.get(t, 0.0)) - float(delta) for t, delta in diff.items()
-        }
-    return proposal
 
 
 class DigestInputs(TypedDict):
@@ -1043,7 +935,6 @@ class DigestInputs(TypedDict):
     global_liquidity: dict[str, Any]
     ranking: list[dict[str, Any]]
     invariants: list[dict[str, Any]]
-    proposal: dict[str, Any] | None
     alerts: list[Alert]
     stack: dict[str, Any] | None
     market_signal: dict[str, Any] | None
@@ -1111,7 +1002,6 @@ async def collect_digest_inputs(db: InvestmentDB, today: date | None = None) -> 
         global_liquidity=liquidity_standing,
         ranking=[dict(r) for r in ranking],
         invariants=invariants,
-        proposal=await _latest_proposal(db, [dict(r) for r in ranking], today),
         alerts=await collect_alerts(db, today),
         stack=await _stack_standing(db),
         market_signal=market_signal,

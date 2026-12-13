@@ -1,11 +1,11 @@
 """Full SQLite schema (ADR-004) — see docs/DATA_MODELS.md for the conceptual
 spec this maps physically: 13 entity tables ("vertices"), 5 M:N tables
 ("edges" — the other 6 relations are FK+property columns on the child, per
-DATA_MODELS.md "Physical mapping rule"), 3 time-series tables, 15 document
-tables (10 in the spec + `curated_passage`, the M7 curation checkpoint,
-+ `innovation`, the recurrence ledger, + `revision_measurement`,
-the measured-verdict ledger, + `forecast`, the Worker's scored forecasts,
-+ `literature_reading`, which notes state a long-horizon claim).
+DATA_MODELS.md "Physical mapping rule"), 3 time-series tables, 14 document
+tables (9 in the spec — `replay_report` left with the bridge, ADR-017 — +
+`curated_passage`, the M7 curation checkpoint, + `innovation`, the recurrence
+ledger, + `revision_measurement`, the measured-verdict ledger, + `forecast`,
+the Worker's scored forecasts, + `literature_reading`, which notes state a long-horizon claim).
 
 Every count in that sentence has been wrong at some point — each named what
 existed when it was typed and outlived it. They are checked against the DDL
@@ -167,23 +167,12 @@ CREATE TABLE IF NOT EXISTS backtest (
 CREATE TABLE IF NOT EXISTS proposal (
   id                  TEXT PRIMARY KEY,
   date                TEXT NOT NULL,
-  -- 'switch'|'reallocation' (ranking path) | 'market-signal' (ADR-007 live
-  -- path). ADR-008: the ranking columns below are NULL for 'market-signal'.
+  -- 'market-signal' (ADR-007). The bridge's 'switch' and 'reallocation', with
+  -- their challenger, ranks and gap, were retired with it (ADR-017).
   proposal_type       TEXT NOT NULL,
-  defender_id         TEXT NOT NULL,         -- scalar, no edge in V1; for
-                                             --   market-signal: the live book
-  challenger_id       TEXT,                  -- switch only
-  proposed_allocation TEXT,                  -- JSON map; reallocation + market-signal
-  recommendation      TEXT NOT NULL,         -- 'monitor'|'paper-test'
-  -- NULLABLE since ADR-008: rank and gap encode the ranked defender/challenger
-  -- DUEL that ADR-007 superseded. A market-signal proposal has no rank and no
-  -- gap — it has a signal state and a book. NULL says "does not apply"; a
-  -- filled-in convention would make these columns mean different things
-  -- depending on `proposal_type`, which every later reader would have to
-  -- decode before trusting them.
-  defender_rank       INTEGER,
-  challenger_rank     INTEGER,               -- null for reallocation
-  gap                 TEXT,                  -- JSON map; ranking path only
+  book_id             TEXT NOT NULL,         -- the stack's book in force
+  proposed_allocation TEXT,                  -- JSON map
+  recommendation      TEXT NOT NULL,         -- 'paper-test'
   market_context      TEXT NOT NULL,         -- JSON map
   reasoning           TEXT NOT NULL,
   user_response       TEXT NOT NULL DEFAULT 'pending',
@@ -211,7 +200,6 @@ CREATE TABLE IF NOT EXISTS portfolio (
   id                   TEXT PRIMARY KEY,
   name                 TEXT NOT NULL,
   framework_id         TEXT NOT NULL REFERENCES framework(id),
-  defender             BOOLEAN NOT NULL,     -- exactly one true in V1
   enabled              BOOLEAN NOT NULL,
   currency             TEXT NOT NULL,        -- user display currency
   benchmark            TEXT NOT NULL,
@@ -406,7 +394,7 @@ CREATE TABLE IF NOT EXISTS portfolio_nav (
 );
 
 -- ============================================================
--- DOCUMENT TABLES (15) — plain tables, not part of the conceptual graph
+-- DOCUMENT TABLES (14) — plain tables, not part of the conceptual graph
 -- ============================================================
 
 -- Static (5)
@@ -529,7 +517,6 @@ CREATE TABLE IF NOT EXISTS benchmark_valuation (
 CREATE TABLE IF NOT EXISTS portfolio_weekly_snapshot (
   date                    TEXT NOT NULL,
   portfolio_id            TEXT NOT NULL,
-  defender                BOOLEAN NOT NULL,
   framework_id            TEXT NOT NULL,
   designed_regime_type_id TEXT,
   primary_strategy_id     TEXT,
@@ -554,13 +541,9 @@ CREATE TABLE IF NOT EXISTS portfolio_weekly_snapshot (
   return_1y               REAL,
   return_3y               REAL,
   return_5y               REAL,
-  gap_to_defender         TEXT,              -- JSON map, null for defender
   market_context          TEXT NOT NULL,     -- JSON map
-  recommendation          TEXT NOT NULL,     -- 'maintain'|'monitor'|'paper-test'
-  -- The user-drawdown breach: "keeps the row ranked but excludes it from
-  -- defender role and proposal candidacy" (CLAUDE.md "Ranking rule";
-  -- docs/TASKS.md Phase 5bis "user-drawdown breach = defender/proposal
-  -- exclusion flag"). STORED rather than derived at render time, because it is
+  -- The user-drawdown breach (CLAUDE.md "Ranking rule"): the row keeps its
+  -- rank and is flagged. STORED rather than derived at render time, because it is
   -- the only ranking verdict that depends on a mutable EXTERNAL knob: the
   -- binding cap already moved once (-15 -> -25, ADR-007) and DECISIONS.md keeps
   -- -30 on the table. `build_digest` re-renders any past Monday, so a derived
@@ -569,11 +552,10 @@ CREATE TABLE IF NOT EXISTS portfolio_weekly_snapshot (
   -- distinct from 0 = measured and within the rule.
   trace                   TEXT NOT NULL,
   -- LAST on purpose, after `trace`: the live DB got this column through an
-  -- ALTER TABLE (2026-08-02, 31 rows, all left NULL), and SQLite appends. Every
-  -- read and write here names its columns so order is immaterial to the code —
-  -- but a fresh DB and the live one should still describe identically when
-  -- someone diffs the two schemas.
-  excluded_from_candidacy BOOLEAN,
+  -- ALTER TABLE (2026-08-02), and SQLite appends; a fresh DB and the live one
+  -- should still describe identically when someone diffs the two schemas.
+  -- Named `excluded_from_candidacy` until the defender role was retired.
+  breaches_drawdown_rule  BOOLEAN,
   PRIMARY KEY (date, portfolio_id)
 );
 
@@ -744,28 +726,6 @@ CREATE TABLE IF NOT EXISTS forecast (
 
 CREATE INDEX IF NOT EXISTS idx_forecast_due ON forecast(scored_on, resolve_on);
 
-CREATE TABLE IF NOT EXISTS replay_report (
-  id                  TEXT PRIMARY KEY,
-  run_at              TEXT NOT NULL,
-  window_start        TEXT NOT NULL,
-  window_end          TEXT NOT NULL,
-  kind                TEXT NOT NULL,         -- 'mechanical'|'agentic'
-  thresholds          TEXT NOT NULL,         -- JSON map
-  acceptance_policy   TEXT NOT NULL,
-  nav_agent_follow    TEXT NOT NULL,         -- JSON map
-  nav_hold_defender   TEXT NOT NULL,         -- JSON map
-  n_switches          INTEGER,
-  avg_turnover        REAL,
-  hit_rate_12w        REAL,
-  false_signal_rate   REAL,
-  cost_bps            REAL,
-  pit_assertions_passed BOOLEAN,
-  vintage_mode        TEXT NOT NULL,         -- 'first_release' expected (ADR-003)
-  delta_vs_mechanical REAL,                  -- kind='agentic' only
-  behavioral_log      TEXT,                  -- JSON, kind='agentic' only
-  notes               TEXT
-);
-
 -- ============================================================
 -- INDEXES
 -- ============================================================
@@ -774,10 +734,6 @@ CREATE INDEX IF NOT EXISTS ix_regime_current    ON regime (is_current);
 CREATE INDEX IF NOT EXISTS ix_invariant_status  ON invariant (status);
 CREATE INDEX IF NOT EXISTS ix_strategy_status   ON strategy (status);
 CREATE INDEX IF NOT EXISTS ix_strategy_enabled  ON strategy (enabled);
--- Partial unique index: mechanically enforces "exactly one true" (the
--- non-negotiable rule on Portfolio.defender) — a second INSERT/REPLACE
--- with defender=1 raises IntegrityError instead of silently allowing two.
-CREATE UNIQUE INDEX IF NOT EXISTS ux_portfolio_defender ON portfolio (defender) WHERE defender = 1;
 CREATE INDEX IF NOT EXISTS ix_portfolio_enabled ON portfolio (enabled);
 CREATE INDEX IF NOT EXISTS ix_proposal_date     ON proposal (date);
 CREATE INDEX IF NOT EXISTS ix_proposal_response ON proposal (user_response);
@@ -829,7 +785,6 @@ DOCUMENT_TABLES = {
     "benchmark_valuation",
     "portfolio_weekly_snapshot",
     "scenario_calibration",
-    "replay_report",
     # M7: the UC4 curation checkpoint. Took the documented count from 10 to 11
     # (CLAUDE.md "Entities", DATA_MODELS.md) — it is operational state, not a
     # domain entity, but it is a table and it is counted.
@@ -861,6 +816,10 @@ DOCUMENT_TABLES = {
 # two, and this one is the signal's.
 RENAMED_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("invariant_confrontations", "date", "signal_date"),
+    # ADR-017 (2026-12-13): the defender role is retired. The flag never meant
+    # anything but the drawdown breach, and the stack's book is no defender.
+    ("portfolio_weekly_snapshot", "excluded_from_candidacy", "breaches_drawdown_rule"),
+    ("proposal", "defender_id", "book_id"),
 )
 
 # Columns added to a table that already exists somewhere. `CREATE TABLE IF NOT
@@ -973,10 +932,49 @@ DROPPED_COLUMNS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     # holds the real one. Dropped rather than renamed so that no row keeps a
     # 1.0 that would now read as a measured effect.
     ("invariant_confrontations", "severity", ()),
+    # ADR-017 (2026-12-13): the Dalio bridge and its defender are retired. The
+    # partial unique index on `defender` has to go first: SQLite refuses to
+    # drop an indexed column.
+    # The book that carried the role keeps its record under a name that no
+    # longer claims it; `defer_foreign_keys` lets the parent and its children
+    # be renamed in one transaction, checked at its commit.
+    (
+        "portfolio",
+        "defender",
+        (
+            "DROP INDEX IF EXISTS ux_portfolio_defender",
+            "DELETE FROM system_thresholds WHERE key IN ('proposal_sortino_gap_min', "
+            "'proposal_calmar_min', 'proposal_min_allocation_change_pts', "
+            "'proposal_max_turnover_pct', 'blend_scenario_weight', 'blend_favors_weight', "
+            "'proposal_cooldown_weeks', 'proposal_invariant_weight_min', "
+            "'replay_confirmation_weeks')",
+            "PRAGMA defer_foreign_keys = ON",
+            *(
+                f"UPDATE {table} SET {column} = '4s-balanced' "
+                f"WHERE {column} = '4s-balanced-defender'"
+                for table, column in (
+                    ("portfolio", "id"),
+                    ("holds", "portfolio_id"),
+                    ("designed_for", "portfolio_id"),
+                    ("portfolio_nav", "portfolio_id"),
+                    ("portfolio_weekly_snapshot", "portfolio_id"),
+                    ("proposal", "book_id"),
+                )
+            ),
+            "UPDATE portfolio SET name = '4 Seasons Balanced' WHERE id = '4s-balanced'",
+        ),
+    ),
+    ("portfolio_weekly_snapshot", "defender", ()),
+    ("portfolio_weekly_snapshot", "gap_to_defender", ()),
+    ("portfolio_weekly_snapshot", "recommendation", ()),
+    ("proposal", "challenger_id", ()),
+    ("proposal", "defender_rank", ()),
+    ("proposal", "challenger_rank", ()),
+    ("proposal", "gap", ()),
 )
 
 # Tables removed from the DDL above, dropped from every existing database at
 # open, under the same pre-go-live caveat. `proposal_cites` held the invariants
 # a Worker reallocation cited; the Worker has allocated nothing since ADR-012
 # (2026-08-14), and the table had neither writer nor reader (owner, 2026-11-19).
-DROPPED_TABLES: tuple[str, ...] = ("proposal_cites",)
+DROPPED_TABLES: tuple[str, ...] = ("proposal_cites", "replay_report")

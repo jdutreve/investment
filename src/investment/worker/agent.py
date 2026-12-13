@@ -456,21 +456,13 @@ SKILLS_DIR = Path(__file__).parent / "skills"
 # EXPLICIT, because alphabetical order is not the order that matters. The
 # Worker's only contribution to the ADOPTED allocation is its reading of the
 # mechanical decision (ADR-011), so that skill leads; the knowledge factory —
-# the part that survives the pivot unchanged and actually moves invariant
-# weights — comes next; the retained bridge, which decides nothing, comes last.
-# Sorted by filename this order was 2nd, 1st, 3rd.
-#
-# docs/TASKS.md Phase 5 named FIVE skills, one per capability. That list predates
-# ADR-007: it has a skill for comparing challengers and none for reading the
-# mechanical decision, because when it was written the ranked duel WAS the
-# decision. Following it literally shipped guidance weighted toward the
-# superseded path. The three bridge skills are merged into one file for the same
-# reason — they are one job, keeping the fallback honest, and three files gave
-# them three files' worth of the Worker's attention.
+# the part that actually moves invariant weights — comes next; reading the
+# ranking, which decides nothing, comes last. The bridge's skills (comparing a
+# challenger with the defender, the blend) left with it (ADR-017).
 SKILL_ORDER = (
     "skill-read-market-signal.md",
     "skill-evaluate-strategy.md",
-    "skill-the-retained-bridge.md",
+    "skill-explain-the-ranking.md",
 )
 
 

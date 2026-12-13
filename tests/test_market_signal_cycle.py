@@ -90,8 +90,7 @@ def _decision(
 
 async def _seed(db: InvestmentDB) -> None:
     """The minimum the live path reads: the 5 stack tickers as allowed, the 3
-    book Portfolios with their own caps, and — see `_seed_defender` — the
-    bridge defender whose NAV index supplies the trading calendar."""
+    book Portfolios with their own caps; `_seed_profile` adds the binding caps."""
     for ticker, cls in (
         ("SPY", "equities"),
         ("IWN", "equities"),
@@ -111,32 +110,22 @@ async def _seed(db: InvestmentDB) -> None:
     )
     for book_id in MS.BOOK_PORTFOLIO_IDS.values():
         await db.command(
-            "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, "
-            "benchmark, allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, "
-            "updated_at) VALUES (:id, :id, 'market-signal', 0, 1, 'CHF', 'b', '{}', -25.0, 50.0, "
+            "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+            "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+            "VALUES (:id, :id, 'market-signal', 1, 'CHF', 'b', '{}', -25.0, 50.0, "
             "'accumulation', 't', '2026-01-01')",
             id=book_id,
         )
 
 
-async def _seed_defender(db: InvestmentDB) -> None:
-    """The bridge defender, its NAV rows, and the user profile.
-
-    THE CALENDAR DEPENDENCY THIS ONCE CARRIED IS GONE (2026-08-15, Step 6 item
-    1). Until then `run_market_signal` took its trading calendar from
-    `replay._book_calendar` — the defender's NAV index — so the adopted strategy
-    could not run on a database where the bridge had never been seeded. It now
-    builds its own clock from its own sleeves (`market_signal.stack_calendar`),
-    which `test_the_stack_decides_without_any_bridge_at_all` pins.
-
-    What is still seeded here is the `user_profile` the binding caps are read
-    from, plus a defender the RANKING path wants. The NAV rows are now inert for
-    the stack and kept only because other assertions in this file read them."""
+async def _seed_profile(db: InvestmentDB) -> None:
+    """The `user_profile` the binding caps are read from, plus one other ranked
+    portfolio with its NAV rows, which some assertions in this file read."""
     await db.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "('def-pf', 'D', 'market-signal', 1, 1, 'CHF', 'b', '{\"SPY\": 100}', -25.0, 100.0, "
-        "'accumulation', 't', '2026-01-01')"
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES ('def-pf', 'D', 'market-signal', 1, 'CHF', 'b', '{\"SPY\": 100}', -25.0, "
+        "100.0, 'accumulation', 't', '2026-01-01')"
     )
     await db.command(
         "INSERT INTO user_profile (user_id, currency, benchmark, max_drawdown_pct, "
@@ -200,7 +189,7 @@ async def _market(
     spread_series = [spread + i * 0.002 for i in range(DAYS)] if spread_wide else [spread] * DAYS
     await _series(db, MS.CREDIT_SPREAD, spread_series)
     await _series(db, MS.YIELD_SLOPE, [slope] * DAYS)
-    await _seed_defender(db)
+    await _seed_profile(db)
 
 
 @pytest.fixture
@@ -315,17 +304,6 @@ def test_no_reachable_book_state_can_be_refused() -> None:
     assert not W.market_signal_gates(dict(MS.BOOKS[WIDE_STEEP]), {}, caps, allowed - {"IWN"}).passed
 
 
-def test_turnover_and_min_change_do_not_bind_a_book_switch() -> None:
-    """The reallocation-blend knobs would block the strategy outright: the books
-    barely overlap, so a switch is a ~90-100% turnover move against a 30% cap."""
-    caps = MS.Caps(max_single_asset_pct=_SEEDED_CAP, max_drawdown_pct=-25.0)
-    wide, steep = MS.BOOKS[WIDE_STEEP], MS.BOOKS[TIGHT_STEEP]
-    from investment.mechanical.gates import turnover_pct
-
-    assert turnover_pct(wide, steep) > 30.0  # would fail the realloc gate
-    assert W.market_signal_gates(dict(steep), {}, caps, frozenset(MS.STACK_TICKERS)).passed
-
-
 @pytest.mark.parametrize("absent", [MS.CREDIT_SPREAD, MS.YIELD_SLOPE])
 async def test_an_absent_signal_series_refuses_the_run_instead_of_defaulting(
     db: InvestmentDB, absent: str
@@ -343,16 +321,11 @@ async def test_an_absent_signal_series_refuses_the_run_instead_of_defaulting(
         await MSC.run_market_signal_cycle(db, USER, today=date(2025, 11, 3))
 
 
-async def test_the_stack_decides_without_any_bridge_at_all(db: InvestmentDB) -> None:
-    """STEP 6, ITEM 1: the adopted strategy no longer needs the retained bridge
-    to exist (docs/V1_STRATEGY.md; `market_signal.stack_calendar`).
-
-    Until 2026-08-15 the walk stepped on the bridge defender's NAV index, so a
-    database with no defender — or one whose defender had never been
-    NAV-backfilled — could not run the ADOPTED path at all. The clock now comes
-    from the stack's own five sleeves, and this deletes every bridge row to
-    prove it: no defender portfolio, no `portfolio_nav`. The `user_profile`
-    stays, because the binding caps are a real dependency and always were."""
+async def test_the_stack_decides_on_its_own_clock(db: InvestmentDB) -> None:
+    """The stack's clock comes from its own sleeves (`market_signal
+    .stack_calendar`): with no other portfolio and no `portfolio_nav` at all, it
+    still decides. The `user_profile` stays: the binding caps are a real
+    dependency."""
     await _market(db, spread=1.0, slope=2.0)
     await db.command("DELETE FROM portfolio WHERE id = 'def-pf'")
     await db.command("DELETE FROM portfolio_nav")
@@ -379,13 +352,9 @@ async def test_first_decision_emits_a_market_signal_proposal_eventlog_first(
     assert len(rows) == 1
     proposal = rows[0]
     assert proposal["proposal_type"] == "market-signal"
-    assert proposal["defender_id"] == MS.BOOK_PORTFOLIO_IDS[result.decision.held]
+    assert proposal["book_id"] == MS.BOOK_PORTFOLIO_IDS[result.decision.held]
     assert proposal["recommendation"] == "paper-test"
     assert proposal["paper_started"] == "2025-11-03"
-    # ADR-008: the ranked-duel columns do not apply to this path.
-    assert proposal["challenger_id"] is None
-    assert proposal["defender_rank"] is None
-    assert proposal["gap"] is None
 
     # EventLog-first, and BOTH events land: the decision journal and the proposal.
     #
@@ -420,10 +389,10 @@ async def test_the_stack_row_tracks_the_last_emitted_proposal(db: InvestmentDB) 
     they must agree exactly: `dispose_market_signal` writes both inside one
     transaction."""
     await db.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "(:id, 'S', 'market-signal', 0, 1, 'CHF', 'b', :alloc, -25.0, 50.0, 'accumulation', 't', "
-        "'2026-01-01')",
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES (:id, 'S', 'market-signal', 1, 'CHF', 'b', :alloc, -25.0, 50.0, "
+        "'accumulation', 't', '2026-01-01')",
         id=MS.STACK_PORTFOLIO_ID,
         alloc=json.dumps(MS.BOOKS[WIDE_STEEP]),  # the seeded initial value
     )
@@ -463,7 +432,7 @@ async def test_proposal_records_the_full_audit_record(db: InvestmentDB) -> None:
     assert context["target_allocation"] == json.loads(str(row["proposed_allocation"]))
     assert context["cadence"] == "monthly"
     assert context["held_book"] in MS.BOOKS
-    assert context["held_book_portfolio_id"] == row["defender_id"]
+    assert context["held_book_portfolio_id"] == row["book_id"]
 
     # EVERY DECIDING SERIES, off `signal_tickers()` rather than a hand-written
     # pair. The audit record's promise is "every input, and the date each became
@@ -630,35 +599,6 @@ async def test_decision_then_digest_through_the_chain_runner(db: InvestmentDB) -
     assert f"{MS.TREND_HAVEN} 0→50" in text  # the overlay's redirect, in the move line
 
 
-async def test_a_bridge_proposal_the_same_monday_cannot_hide_the_decision(
-    db: InvestmentDB,
-) -> None:
-    """Two proposals can carry the same `Proposal.date` — the market-signal
-    decision at 08:55 and a bridge row written later the same morning. Reading
-    the digest's single proposal slot by `date DESC, created_at DESC` therefore
-    handed the slot to the BRIDGE and dropped the adopted strategy's decision,
-    on precisely the months it moves money and the owner has an order to place.
-    Both must appear."""
-    await _market(db, spread=1.0, slope=2.0, spy_trend="down", spread_wide=True)
-    await MSC.run_market_signal_cycle(db, USER, today=date(2025, 11, 3))
-
-    # A bridge proposal, committed later the same morning.
-    await db.command(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, proposed_allocation, "
-        "recommendation, market_context, reasoning, paper_started, trace, created_at) VALUES "
-        "('bridge-1', '2025-11-03', 'switch', 'def-pf', '{\"SPY\": 100}', 'paper-test', "
-        "'{}', 'bridge tilt', '2025-11-03', 't', '2999-01-01T09:00:00+00:00')"
-    )
-
-    # Rendered AS OF that Monday: the bridge slot is windowed on the digest's
-    # own date (`DIGEST_PROPOSAL_WINDOW_DAYS`), so a digest built today would
-    # correctly drop a 2025 proposal rather than reprint it as this week's.
-    text = await build_digest(db, today=date(2025, 11, 3))
-    assert "🧭 Market-signal decision (paper-test)" in text
-    assert f"{MS.TREND_HAVEN} 0→50" in text
-    assert "🔀 Switch proposal" in text and "bridge tilt" in text
-
-
 async def test_the_digest_shows_the_decision_on_a_month_that_does_not_move(
     db: InvestmentDB,
 ) -> None:
@@ -766,7 +706,7 @@ async def test_outcome_scores_against_the_held_allocation_not_the_static_book(
     proposal = {
         "id": "p1",
         "proposal_type": "market-signal",
-        "defender_id": "ms-growth-book",
+        "book_id": "ms-growth-book",
         "date": "2026-01-05",
         "market_context": json.dumps({"held_allocation": held}),
     }
@@ -785,9 +725,9 @@ async def test_opening_proposal_is_scored_against_the_best_available_portfolio(
         [(MS.STACK_PORTFOLIO_ID, {"IWN": 100.0}), ("def-pf", best), ("other", {"GLD": 100.0})], 1
     ):
         await db.command(
-            "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, defender, framework_id, "
-            "allocation, rank, market_context, recommendation, trace) VALUES ('2026-01-01', :p, 0, "
-            "'market-signal', :a, :r, '{}', 'maintain', 't')",
+            "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, framework_id, "
+            "allocation, rank, market_context, trace) VALUES ('2026-01-01', :p, "
+            "'market-signal', :a, :r, '{}', 't')",
             p=pid,
             a=json.dumps(alloc),
             r=rank,
@@ -795,7 +735,7 @@ async def test_opening_proposal_is_scored_against_the_best_available_portfolio(
     opening = {
         "id": "p1",
         "proposal_type": "market-signal",
-        "defender_id": "ms-growth-book",
+        "book_id": "ms-growth-book",
         "date": "2026-01-05",
         "market_context": json.dumps({"held_allocation": {}}),
     }
@@ -813,10 +753,10 @@ async def test_evaluated_market_signal_proposal_reaches_a_verdict(db: Investment
     )
     proposed = {"IEF": 50.0, "VCIT": 50.0}
     await db.command(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, proposed_allocation, "
+        "INSERT INTO proposal (id, date, proposal_type, book_id, proposed_allocation, "
         "recommendation, market_context, reasoning, trace, created_at) VALUES ('p1', "
-        "'2024-06-03', 'market-signal', 'ms-growth-book', :alloc, 'paper-test', :ctx, 'r', "
-        "'t', '2024-06-03')",
+        "'2024-06-03', 'market-signal', 'ms-growth-book', :alloc, 'paper-test', :ctx, "
+        "'r', 't', '2024-06-03')",
         alloc=json.dumps(proposed),
         ctx=json.dumps({"held_allocation": {"SPY": 50.0, "IWN": 40.0, "GLD": 10.0}}),
     )

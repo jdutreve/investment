@@ -1,7 +1,7 @@
 """Unit tests for AAAF-R's pure decision logic (mechanical/momentum_minvar.py):
 momentum scoring, top-N selection, the Ledoit-Wolf + bounded min-variance
 solve and its equal-weight fallback, and the change-point map `build_targets`
-produces for `replay.shadow_book_nav`.
+produces for `book_nav.shadow_book_nav`.
 
 No DB here — the seed-level wiring (step 12's skip-if-missing contract) is
 covered in test_db.py, alongside the other step-12 producers."""
@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from investment.mechanical import momentum_minvar as mmv
-from investment.mechanical.replay import shadow_book_nav
+from investment.mechanical.book_nav import shadow_book_nav
 
 
 def _prices(index: pd.DatetimeIndex, drift: float, seed: int, noise: float = 0.01) -> pd.Series:
@@ -143,7 +143,7 @@ def test_build_targets_emits_a_full_book_once_warmed_up() -> None:
 
 def test_targets_round_trip_through_shadow_book_nav() -> None:
     """`build_targets`' change-point map is exactly what
-    `replay.shadow_book_nav` consumes — the same engine the MS-stack and its
+    `book_nav.shadow_book_nav` consumes — the same engine the MS-stack and its
     control arm are priced on, so AAAF-R is measured on the same footing."""
     index = pd.bdate_range("2020-01-01", periods=280)
     prices = {t: _prices(index, 0.0003, i) for i, t in enumerate(mmv.UNIVERSE)}

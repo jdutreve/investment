@@ -44,7 +44,6 @@ def _inputs(**overrides: Any) -> DigestInputs:
             {
                 "rank": 1,
                 "portfolio_id": "ms-stack",
-                "defender": False,
                 "allocation": '{"VCIT": 50.0, "cash": 40.0, "IWN": 10.0}',
                 "return_3y": 0.531,
                 "return_1y": 0.043,
@@ -53,12 +52,11 @@ def _inputs(**overrides: Any) -> DigestInputs:
                 "sharpe_rolling": 1.11,
                 "calmar_rolling": 1.94,
                 "max_drawdown": -0.077,
-                "excluded_from_candidacy": False,
+                "breaches_drawdown_rule": False,
             },
             {
                 "rank": 2,
                 "portfolio_id": "spy-USD",
-                "defender": False,
                 "allocation": '{"SPY": 100.0}',
                 "return_3y": 0.82,
                 "return_1y": 0.217,
@@ -67,12 +65,11 @@ def _inputs(**overrides: Any) -> DigestInputs:
                 "sharpe_rolling": 1.08,
                 "calmar_rolling": 1.16,
                 "max_drawdown": -0.188,
-                "excluded_from_candidacy": False,
+                "breaches_drawdown_rule": False,
             },
             {
                 "rank": 3,
-                "portfolio_id": "4s-balanced-defender",
-                "defender": True,
+                "portfolio_id": "4s-balanced",
                 "allocation": '{"IEF": 20.0, "TLT": 30.0}',
                 "return_3y": 0.385,
                 "return_1y": 0.127,
@@ -81,7 +78,7 @@ def _inputs(**overrides: Any) -> DigestInputs:
                 "sharpe_rolling": 0.76,
                 "calmar_rolling": 0.5,
                 "max_drawdown": -0.07,
-                "excluded_from_candidacy": True,
+                "breaches_drawdown_rule": True,
             },
         ],
         invariants=[
@@ -93,7 +90,6 @@ def _inputs(**overrides: Any) -> DigestInputs:
                 "author": "dalio",
             }
         ],
-        proposal=None,
         scoreboard={"hit_rate": (0, 0), "paper_tests": [], "probations": []},
         defender_metrics={"return_3m": 0.01, "return_6m": 0.02, "return_1y": 0.127},
         alerts=[
@@ -215,14 +211,14 @@ def test_role_badges_are_mutually_exclusive_and_correct() -> None:
     html = render.render_digest_html(_inputs(), {}, TODAY)
     assert "[LIVE PATH]" in html  # ms-stack
     assert "(benchmark)" in html  # spy-USD
-    assert "[DEFENDER]" in html  # 4s-balanced-defender
+    assert "[DEFENDER]" not in html  # the role was retired (ADR-017)
 
 
-def test_an_excluded_row_says_so_and_a_low_calmar_says_nothing() -> None:
-    """The drawdown breach is a candidacy rule and moves nothing; a Calmar of
-    0.5 is no longer a rule at all (owner, 2026-11-29)."""
+def test_a_breaching_row_says_so_and_a_low_calmar_says_nothing() -> None:
+    """The drawdown breach is a flag and moves nothing; a Calmar of 0.5 is no
+    longer a rule at all (owner, 2026-11-29)."""
     html = render.render_digest_html(_inputs(), {}, TODAY)
-    assert "excluded from defender role" in html
+    assert "breaches the drawdown rule" in html
     assert "demoted" not in html
     assert "A record under 36 months is ranked after the others" in html
 

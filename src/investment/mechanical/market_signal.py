@@ -15,7 +15,7 @@ ANTI-DRIFT (the point of this module): the numbers that earned the pivot — 9.8
 CAGR / -24% daily max drawdown, +2.5 vs B, robust in AND out of sample — came
 out of a scratchpad backtest (`global_table_daily.py`, the "signal+trend"
 line). This is that logic ported verbatim onto the SAME NAV engine the backtest
-used (`replay.shadow_book_nav`, itself pinned equal to the M4-validated
+used (`book_nav.shadow_book_nav`, itself pinned equal to the M4-validated
 `ratios.synthesize_nav`), so wiring the stack cannot silently diverge from the
 figures ADR-007 was signed on.
 
@@ -181,7 +181,7 @@ owner-arbitrated:
 
 - 2026-11-01, AN ORDER FILLS THE SESSION AFTER ITS DECISION (owner signature):
   every signal-driven target is priced on the session after its decision date
-  (`replay.executed_targets`) instead of on it, which traded at the close the
+  (`book_nav.executed_targets`) instead of on it, which traded at the close the
   decision reads. Bounded pinned CAGR 11.463% -> **10.477%**, Sortino 1.288 ->
   1.150, drawdown -16.50% -> **-15.28%**. The control arm and AAAF-R take the
   same fill. Not a change of the rule: of what a hand-placed order can earn.
@@ -241,9 +241,9 @@ import pandas as pd
 
 from investment.db.sqlite import InvestmentDB
 from investment.market.derivatives import compute_derivatives
-from investment.mechanical import ratios, replay
+from investment.mechanical import book_nav, ratios
+from investment.mechanical.book_nav import NavMetrics, nav_metrics, shadow_book_nav
 from investment.mechanical.gates import Caps, concentration_ok, drawdown_ok
-from investment.mechanical.replay import NavMetrics, nav_metrics, shadow_book_nav
 
 # THE BOOKS (docs/V1_STRATEGY.md). Concentrated tilts, and the concentration is
 # why the single-asset cap was raised 40 -> 50 (ADR-007 addendum) and 50 -> 60
@@ -490,7 +490,7 @@ TREND_BASELINE_PORTFOLIO_ID = "ms-trend-baseline"
 TREND_BASELINE_BOOK = "credit-spread-tight-yield-curve-flat"
 
 # Decision key -> the seeded Portfolio vertex that IS that book (db/seed_data.py
-# PORTFOLIOS). The live path needs it because `Proposal.defender_id` is a
+# PORTFOLIOS). The live path needs it because `Proposal.book_id` is a
 # portfolio id, not a signal state. The entity ids keep their original
 # growth/inflation/slowdown spelling: they already appear in committed EventLog
 # payloads, which are append-only (seed_data's ms-growth-book note). This map is
@@ -668,7 +668,7 @@ CONFIRM_DECISIONS = 3
 # VCIT's proxy VFICX starts 1993-11-01. What the 25 months before it contained
 # was not history: it was 17 monthly decisions holding `credit-spread-wide-yield-
 # curve-flat`, a book that is 50% IWN, while IWN had no price at all. The old
-# engine carried that half FROZEN (see `replay._refuse_unpriced_sleeves`), so
+# engine carried that half FROZEN (see `book_nav._refuse_unpriced_sleeves`), so
 # the record's opening two years measured a book nobody could have held.
 #
 # Requesting an earlier start is harmless — the calendar truncates it, and both
@@ -741,7 +741,7 @@ PINNED_WINDOW: tuple[date, date] = (date(1993, 11, 1), date(2026, 7, 1))
 #
 # RE-PINNED 2026-11-01 (owner signature) — 0.11463 -> 0.10477, drawdown
 # -16.500% -> -15.280%, Sortino 1.288 -> 1.150: every change of target is now
-# priced on the session AFTER its decision (`replay.executed_targets`), an
+# priced on the session AFTER its decision (`book_nav.executed_targets`), an
 # order placed by hand during D, where it used to trade at the close of D-1,
 # the close the decision reads. Same window, same 393 decisions, same bounded
 # measurement, on a copy of the live database.
@@ -1739,9 +1739,8 @@ class StackSeries:
 
     Extracted from `run_market_signal` when the trend baseline arrived (2026-08-13):
     two arms that must be comparable cannot each build their own calendar, their
-    own risk-free curve or their own moving averages. `replay._book_calendar`'s
-    docstring already states the guarantee this preserves — "both arms share it,
-    so A - B can never be an artefact of a calendar difference" — and the
+    own risk-free curve or their own moving averages: both arms share them, so
+    their difference can never be an artefact of a calendar difference, and the
     baseline exists precisely to be subtracted from the stack."""
 
     calendar: pd.DatetimeIndex
@@ -1812,24 +1811,22 @@ def stack_calendar(prices: Mapping[str, pd.Series]) -> pd.DatetimeIndex:
     The same all-constituents-priced rule `ratios.synthesize_nav` applies, and
     for the same reason — a book cannot be priced on a day one of its sleeves
     has no price. VCIT's proxy starts 1993-11-01 and IWN's 1993-03-01, so this
-    calendar opens 1993-11-01 where the bridge defender's opened 1991-10-29.
+    calendar opens 1993-11-01 where the retired bridge's opened 1991-10-29.
     Those 25 months are not lost information: they were never priceable, and
     what the stack did with them before this existed was worse (see
-    `replay.shadow_book_nav`, which used to carry an unpriced sleeve FROZEN).
+    `book_nav.shadow_book_nav`, which used to carry an unpriced sleeve FROZEN).
 
-    THIS IS WHAT DETACHES THE ADOPTED STRATEGY FROM THE RETAINED BRIDGE. Until
-    2026-08-15 the walk stepped on `replay._book_calendar` — the NAV index of
-    the bridge defender's portfolio — so the adopted strategy could not run on a
-    database where the bridge had never been seeded or NAV-backfilled. It now
-    depends on nothing but its own sleeves' prices.
+    It depends on nothing but its own sleeves' prices. Until 2026-08-15 the walk
+    stepped on the NAV index of the bridge's defender (both retired 2026-12-13),
+    so the stack could not run on a database where the bridge was never seeded.
 
-    A NAME OVER `replay.priced_calendar`, not a second implementation. This
+    A NAME OVER `book_nav.priced_calendar`, not a second implementation. This
     carried its own copy of the rule for a few hours on the day both were
     written, while `priced_calendar`'s docstring already claimed to be the one
     implementation and named this function as a caller — a sentence that was
     aspirational rather than true. What this adds is the STACK's meaning: which
     tickers, and why that start date."""
-    return replay.priced_calendar(prices, STACK_TICKERS)
+    return book_nav.priced_calendar(prices, STACK_TICKERS)
 
 
 async def load_series(db: InvestmentDB) -> StackSeries:
@@ -2065,7 +2062,7 @@ def decide(s: StackSeries, *, start: date, end: date, cadence: str = "monthly") 
     under TODAY's rule, which the journal cannot give once a book has changed —
     and pricing 35 years of NAV to read two allocations would be the slow way to
     the same walk. `run_market_signal` calls this, so both read one walk."""
-    dates = replay.decision_dates(s.calendar, start, end, cadence)
+    dates = book_nav.decision_dates(s.calendar, start, end, cadence)
     return walk_decisions(
         dates,
         s.spread,
@@ -2218,7 +2215,7 @@ async def run_market_signal(
     decisions = decide(s, start=start, end=end, cadence=cadence)
     targets = {d.date: d.target for d in decisions if d.changed}
     # Journalled on their decision dates, priced on their fill dates.
-    executed = replay.executed_targets(targets, s.calendar)
+    executed = book_nav.executed_targets(targets, s.calendar)
     nav, turnover = shadow_book_nav(executed, s.prices, s.rf, cost_bps, s.calendar)
     return MarketSignalRun(
         nav=nav,
@@ -2294,11 +2291,11 @@ async def run_trend_baseline(
     both arms are measured by one function, which is the comparability the
     attribution rests on."""
     s = series or await load_series(db)
-    dates = replay.decision_dates(s.calendar, start, end, cadence)
+    dates = book_nav.decision_dates(s.calendar, start, end, cadence)
     targets = trend_baseline_targets(dates, s.moving_averages, s.decision_prices)
     # The same one-session fill as the stack's, or the attribution would credit
     # the signal layer with an execution the control arm was denied.
-    executed = replay.executed_targets(targets, s.calendar)
+    executed = book_nav.executed_targets(targets, s.calendar)
     nav, turnover = shadow_book_nav(executed, s.prices, s.rf, cost_bps, s.calendar)
     return MarketSignalRun(nav=nav, targets=targets, turnover=turnover)
 

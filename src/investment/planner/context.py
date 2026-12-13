@@ -356,8 +356,7 @@ def render_baseline_summary(baseline: Baseline) -> str:
         for row in baseline.ranking[:5]:
             lines.append(
                 f"  {row.get('rank')}. {row.get('portfolio_id')} "
-                f"sortino={row.get('sortino_rolling')} calmar={row.get('calmar_rolling')} "
-                f"rec={row.get('recommendation')}"
+                f"sortino={row.get('sortino_rolling')} calmar={row.get('calmar_rolling')}"
             )
 
     shifts = sorted(baseline.scenarios, key=lambda s: abs(s.get("shift", 0.0)), reverse=True)

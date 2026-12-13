@@ -177,7 +177,6 @@ export function PortfolioDetail() {
                   <th className="num">Calmar</th>
                   <th className="num">3y</th>
                   <th className="num muted">1y</th>
-                  <th>Recommendation</th>
                 </tr>
               </thead>
               <tbody>
@@ -189,7 +188,6 @@ export function PortfolioDetail() {
                     <td className="num">{num(row.calmar_rolling)}</td>
                     <td className="num">{pct(row.return_3y)}</td>
                     <td className="num muted">{pct(row.return_1y)}</td>
-                    <td className="muted">{String(row.recommendation ?? "—")}</td>
                   </tr>
                 ))}
               </tbody>

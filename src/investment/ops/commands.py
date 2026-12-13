@@ -176,21 +176,20 @@ def _sharpe(value: object) -> str:
 
 
 async def ranking(runtime: AgentRuntime) -> CommandResult:
-    """The latest ranked snapshot, defender starred.
+    """The latest ranked snapshot.
 
     Read straight off `portfolio_weekly_snapshot` — the row the ranking job
     WROTE, never re-derived here. Re-ranking on read would let the phone and the
     digest disagree about the same Monday."""
     rows = await runtime.db.query(
         "SELECT rank, portfolio_id, sortino_rolling, sharpe_rolling, calmar_rolling, "
-        "return_1y, defender FROM portfolio_weekly_snapshot "
+        "return_1y FROM portfolio_weekly_snapshot "
         "WHERE date = (SELECT MAX(date) FROM portfolio_weekly_snapshot) ORDER BY rank"
     )
     if not rows:
         return CommandResult.noop("No ranking yet — the chain has not run.")
     lines = []
     for row in rows:
-        star = " ★" if row["defender"] else ""
         sortino = row["sortino_rolling"]
         calmar = row["calmar_rolling"]
         # RETURN AND SHARPE ON EVERY FRONT (owner, 2026-08-15). This showed
@@ -206,7 +205,7 @@ async def ranking(runtime: AgentRuntime) -> CommandResult:
             if isinstance(sortino, int | float) and isinstance(calmar, int | float)
             else " — not yet valued"
         )
-        lines.append(f"{row['rank']}. {row['portfolio_id']}{star} — {metrics}")
+        lines.append(f"{row['rank']}. {row['portfolio_id']} — {metrics}")
     return CommandResult(ok=True, message="\n".join(lines))
 
 
@@ -250,11 +249,11 @@ async def set_max_drawdown(runtime: AgentRuntime, pct: float) -> CommandResult:
     """The binding drawdown rule, in PERCENT POINTS and negative
     (docs/DATA_MODELS.md "Units convention": `-15.0` = -15%).
 
-    VALIDATED HERE because this number binds real gates: it excludes portfolios
-    from the defender role and from proposal candidacy (CLAUDE.md "Binding
-    caps") and it arms the drawdown ALERT on the stack (ADR-009). A positive
-    number would silently exclude everything; a typo'd -250 would exclude
-    nothing, forever, with no error to read."""
+    VALIDATED HERE because this number binds real gates: it flags ranked
+    portfolios that breach it (CLAUDE.md "Ranking rule") and it arms the
+    drawdown ALERT on the stack (ADR-009). A positive number would silently flag
+    everything; a typo'd -250 would flag nothing, forever, with no error to
+    read."""
     if not -100.0 < pct < 0.0:
         return CommandResult.refused(
             f"A drawdown limit is a negative percentage between -100 and 0 — got {pct}. "

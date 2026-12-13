@@ -8,22 +8,9 @@ later milestones add.
 """
 
 SYSTEM_THRESHOLDS: dict[str, float] = {
-    # ranking + proposal gates
+    # ranking
     "rolling_window_days": 756.0,  # trading-day lookback for ranking indicators
     "ranking_tiebreak_window": 0.02,  # sortino fraction: join current tie group vs open a new one
-    "proposal_sortino_gap_min": 0.02,  # switch gate: min sortino_rolling gap over defender (UNWIRED)
-    "proposal_calmar_min": 1.5,  # switch gate: absolute floor on challenger calmar_rolling (UNWIRED)
-    "proposal_min_allocation_change_pts": 5.0,  # switch/realloc gate: min per-asset change, pts (UNWIRED)
-    "proposal_max_turnover_pct": 30.0,  # realloc gate: turnover ceiling, sum(|delta weight|)/2 (UNWIRED)
-    # Reallocation delta blend (docs/ARCHITECTURE.md "Proposal/Adaptation
-    # delta blending"): delta = 0.4 x scenario_delta + 0.6 x favors_delta.
-    # Pinned by the doc, CALIBRATED by Phase 9 (Task 9.2 grids "blend
-    # weights"), which is why they are rows here and not constants in code.
-    # M6 reads the calibrated favors weight against I-35: the per-regime
-    # FAVORS ranking it feeds is noise in 4 of 5 regimes, so a HIGH stable
-    # weight on the holdout is suspicious, not confirmation.
-    "blend_scenario_weight": 0.4,  # realloc blend: weight on the tactical active-scenario delta
-    "blend_favors_weight": 0.6,  # realloc blend: weight on the structural top-FAVORS delta
     "proposal_expiry_days": 14.0,  # pending Proposal -> user_response='expired' after this (UNWIRED)
     "inbox_quiet_seconds": 300.0,  # inbox watcher: quiet time after last drop before a batch (UNWIRED)
     # Corpus/embedding (M7). `embedding_dims` is meant to be the CONTRACT
@@ -52,13 +39,6 @@ SYSTEM_THRESHOLDS: dict[str, float] = {
     "curator_weight_novelty": 0.10,  # (UNWIRED)
     "curation_sanity_ceiling": 40.0,  # candidate invariants per document above which -> flagged (UNWIRED)
     "proposal_outcome_weeks": 12.0,  # THE confrontation horizon (backtests, proposal verdicts)
-    "proposal_cooldown_weeks": 4.0,  # anti-repetition: weeks before a near-identical realloc may repeat
-    # UNREAD SINCE ADR-012 deleted gate 6 (`gates.cited_invariant_eligible`),
-    # and kept deliberately: the seed writes thresholds with INSERT OR REPLACE
-    # and prunes nothing, so removing the key here would leave every existing
-    # database holding a row that no line of code or seed data explains. It
-    # stays until a threshold prune exists, and this comment is why.
-    "proposal_invariant_weight_min": 0.10,  # was: min weight_effective to be citable
     # Weeks a new/revised Strategy runs before auto-keep/close
     # (outcomes.strategy_probation_check). Also the unit of the unmeasurable
     # backstop: 2x this with no FAVORS at all closes the candidate. Read by the
@@ -148,14 +128,12 @@ SYSTEM_THRESHOLDS: dict[str, float] = {
     "scenario_shift_trigger": 10.0,  # dominant-scenario prob-pt shift that triggers an off-cycle UC8 (UNWIRED)
     "min_backtest_periods": 3.0,  # min completed Regime instances before a RegimeType gets Backtest/FAVORS rows
     "derivative_lookback_short": 30.0,  # days: growth/inflation derivative lookback + benchmark_valuation lookback
-    # shadow replay (Phase 9 — go-live gate)
     # Per-side trading cost. 23 bps = Saxo's actual per-order commission
     # (owner, 2026-08-02); no FX leg, every portfolio is USD in a USD account.
     # MUST equal `ratios.TRADING_COST_BPS` (ADR-010): the replay that validates
     # a strategy and the ranking that compares it have to charge the same rate,
     # or the comparison measures arithmetic rather than strategies.
     "replay_cost_bps": 23.0,
-    "replay_confirmation_weeks": 2.0,  # replay harness acceptance-policy confirmation window (UNWIRED)
 }
 
 # NOTORIETY SETS WHERE A CLAIM STARTS, NOT WHERE IT STOPS (owner, 2026-09-21).
@@ -2307,10 +2285,9 @@ SCENARIOS: list[dict[str, object]] = [
 
 PORTFOLIOS: list[dict[str, object]] = [
     {
-        "id": "4s-balanced-defender",
-        "name": "4 Seasons Balanced Defender",
+        "id": "4s-balanced",
+        "name": "4 Seasons Balanced",
         "framework_id": "4seasons",
-        "defender": True,
         "enabled": True,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2319,7 +2296,7 @@ PORTFOLIOS: list[dict[str, object]] = [
         "max_single_asset_pct": 40.0,
         "phase": "accumulation",
         "fx_usd_exposure": 100.0,
-        "trace": "Initial defender — standard 4 Seasons balanced. TIP swapped "
+        "trace": "Standard 4 Seasons balanced (the bridge's defender until ADR-017). TIP swapped "
         "for IEF (docs/MILESTONES.md M2 DoV): TIPS didn't exist "
         "before 1997, so no free proxy can extend TIP's own history "
         "past its 2003 ETF inception (VIPSX/VAIPX/PRTNX/ACITX all "
@@ -2338,7 +2315,7 @@ PORTFOLIOS: list[dict[str, object]] = [
         # ever held it only during stagflation, so its Sortino/CAGR in the
         # Ranking table measured a strategy nobody runs. It is not what feeds
         # FAVORS either: `backtests._primary_portfolio_id` reads ONE portfolio
-        # per strategy (`holds.is_primary`), and `4s-balanced-defender` is that
+        # per strategy (`holds.is_primary`), and `4s-balanced` is that
         # one (see `HOLDS_EDGES` below) — exactly the `market-signal-stack`
         # pattern, where only `ms-stack` is enabled and its four component
         # books are not. `enabled=False` does not remove its NAV: seed step 12
@@ -2349,7 +2326,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "4s-stagflation-defensive",
         "name": "4 Seasons Stagflation Defensive",
         "framework_id": "4seasons",
-        "defender": False,
         "enabled": False,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2365,7 +2341,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "4s-rising-growth-equities",
         "name": "4 Seasons Rising-Growth Equity Tilt",
         "framework_id": "4seasons",
-        "defender": False,
         "enabled": False,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2382,7 +2357,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "4s-falling-growth-defensive",
         "name": "4 Seasons Falling-Growth Defensive",
         "framework_id": "4seasons",
-        "defender": False,
         "enabled": False,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2397,7 +2371,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "permanent-balanced",
         "name": "Permanent Portfolio Balanced",
         "framework_id": "4seasons",
-        "defender": False,
         "enabled": True,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2412,7 +2385,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "barbell-defensive",
         "name": "Barbell Taleb Defensive",
         "framework_id": "4seasons",
-        "defender": False,
         "enabled": True,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2433,7 +2405,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "momentum-macro-rotation",
         "name": "Momentum Macro Rotation",
         "framework_id": "4seasons",
-        "defender": False,
         "enabled": True,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2475,7 +2446,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "ms-growth-book",
         "name": "Market-Signal Book — Credit Spread Wide, Yield Curve Steep",
         "framework_id": "market-signal",
-        "defender": False,
         "enabled": False,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2508,7 +2478,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "ms-wide-flat-book",
         "name": "Market-Signal Book — Credit Spread Wide, Yield Curve Flat",
         "framework_id": "market-signal",
-        "defender": False,
         "enabled": False,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2527,7 +2496,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "ms-inflation-book",  # frozen id — see ms-growth-book above
         "name": "Market-Signal Book — Credit Spread Tight, Yield Curve Flat",
         "framework_id": "market-signal",
-        "defender": False,
         "enabled": False,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2551,7 +2519,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "ms-slowdown-book",  # frozen id — see ms-growth-book above
         "name": "Market-Signal Book — Credit Spread Tight, Yield Curve Steep",
         "framework_id": "market-signal",
-        "defender": False,
         "enabled": False,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2603,7 +2570,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "ms-stack",
         "name": "Market-Signal Stack (ADR-007)",
         "framework_id": "market-signal",
-        "defender": False,
         "enabled": True,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2640,7 +2606,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "ms-trend-baseline",
         "name": "Trend Baseline (control arm, no credit signal)",
         "framework_id": "market-signal",
-        "defender": False,
         "enabled": True,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2685,7 +2650,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "all-weather-USD",
         "name": "All Weather (risk parity, the passive benchmark)",
         "framework_id": "passive",
-        "defender": False,
         "enabled": True,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2730,7 +2694,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "spy-USD",
         "name": "SPY (the market, bought and held)",
         "framework_id": "passive",
-        "defender": False,
         "enabled": True,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2778,7 +2741,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "aaaf-r-USD",
         "name": "AAAF-R (momentum + shrunk min-variance, refined)",
         "framework_id": "aaaf-r",
-        "defender": False,
         "enabled": True,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2807,7 +2769,6 @@ PORTFOLIOS: list[dict[str, object]] = [
         "id": "worker-portfolio",
         "name": "Worker book (its own allocation)",
         "framework_id": "worker",
-        "defender": False,
         "enabled": True,
         "currency": "USD",
         "benchmark": "all-weather-USD",
@@ -2893,10 +2854,9 @@ HOLDS_EDGES: list[tuple[str, str, bool]] = [
     # the four fed FAVORS and `benchmark_valuation` depended on SQLite's
     # incidental row order, not a deliberate choice — exactly the
     # `market-signal-stack` pattern below, just without that row's comment
-    # explaining why only one is marked. `4s-balanced-defender` is the
-    # analogous choice: the book actually held (the `defender` flag), same
-    # role `ms-stack` plays for its own strategy.
-    ("4s-balanced-defender", "four-seasons-rp", True),
+    # explaining why only one is marked. `4s-balanced` is the analogous
+    # choice: the balanced book, same role `ms-stack` plays for its own strategy.
+    ("4s-balanced", "four-seasons-rp", True),
     ("4s-stagflation-defensive", "four-seasons-rp", False),
     ("4s-rising-growth-equities", "four-seasons-rp", False),
     ("4s-falling-growth-defensive", "four-seasons-rp", False),

@@ -24,9 +24,7 @@ would send the next reader looking for code that no longer exists:
   mechanical decision goes through `innovations_proposed`, the audited channel
   that matures under ADR-006, never through the allocation.
 - the UC8-A SWITCH disposition — superseded earlier by ADR-007's retirement of
-  the ranked defender/challenger duel. `switch_gates` and `reallocation_gates`
-  (mechanical/gates.py) both stay, because the retained-bridge replay runs them
-  mechanically; they have no caller on the live path.
+  the ranked defender/challenger duel. Its gates left with the bridge (ADR-017).
 """
 
 import dataclasses
@@ -340,12 +338,9 @@ async def _insert_market_signal_proposal(
     `dispose_market_signal`'s transaction, AFTER its EventLog append (CLAUDE.md
     "EventLog": every UC side-effect is appended before its vertex commit).
 
-    ADR-008 shapes the row: `defender_id` is the book now in force, and
-    `challenger_id` / `defender_rank` / `challenger_rank` / `gap` are NULL —
-    a market-signal proposal has a signal state and a book, not a rank and a
-    duel. `paper_started = today` because a proposal that passed every gate IS
-    the paper-test (ADR-006 left no accept step), exactly as the reallocation
-    path sets it.
+    `book_id` is the book now in force. `paper_started = today` because a
+    proposal that passed every gate IS the paper-test (ADR-006 left no accept
+    step).
 
     No `proposal_cites` rows: the decision cites no invariant (see
     `market_signal_gates`). `outcomes.evaluate_proposals` reads the incumbent
@@ -358,7 +353,7 @@ async def _insert_market_signal_proposal(
         source_id=proposal_id,
         payload={
             "proposal_type": "market-signal",
-            "defender_id": book_id,
+            "book_id": book_id,
             "proposed_allocation": decision.target,
             "signal_state": decision.signalled,
             "held_book": decision.held,
@@ -366,7 +361,7 @@ async def _insert_market_signal_proposal(
         event_date=today,
     )
     await db.command(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, proposed_allocation, "
+        "INSERT INTO proposal (id, date, proposal_type, book_id, proposed_allocation, "
         "recommendation, market_context, reasoning, paper_started, trace, created_at) "
         "VALUES (:id, :date, 'market-signal', :book, :alloc, 'paper-test', :ctx, :reason, "
         ":date, :trace, :now)",
@@ -381,7 +376,7 @@ async def _insert_market_signal_proposal(
             f"signal={decision.signalled}, held={decision.held}, "
             f"below-trend={list(decision.below_trend)}; passed the binding caps "
             "(max_single_asset_pct with the IEF trend-haven exemption, allowed "
-            "tickers, stack max_drawdown_pct). ADR-008: rank/gap NULL."
+            "tickers, stack max_drawdown_pct)."
         ),
         now=datetime.now(UTC).isoformat(),
     )
@@ -1012,7 +1007,7 @@ async def _commit_candidate_portfolio(
     """The candidate Portfolio a proposed strategy is measured through, created
     inside the birth transaction with its primary HOLDS edge.
 
-    `enabled=0, defender=0` is what keeps ARCHITECTURE's rule intact — "a new
+    `enabled=0` is what keeps ARCHITECTURE's rule intact — "a new
     Strategy affects the ranking only when a Portfolio HOLDS it; creating or
     modifying Portfolios remains a user preference (UC9)". The ranking, UC6
     valuation and UC7 all read `enabled = 1`, so this row is invisible to them.
@@ -1074,9 +1069,9 @@ async def _commit_candidate_portfolio(
         return
     framework = await db.query("SELECT framework_id FROM strategy WHERE id = :id", id=strategy_id)
     await db.command(
-        "INSERT OR IGNORE INTO portfolio (id, name, framework_id, defender, enabled, currency, "
+        "INSERT OR IGNORE INTO portfolio (id, name, framework_id, enabled, currency, "
         "benchmark, allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, "
-        "updated_at) VALUES (:id, :name, :fw, 0, 0, :cur, :bench, :alloc, :dd, "
+        "updated_at) VALUES (:id, :name, :fw, 0, :cur, :bench, :alloc, :dd, "
         ":cap, :phase, :trace, :now)",
         id=candidate_portfolio_id(strategy_id),
         name=f"Candidate book — {strategy_id}",

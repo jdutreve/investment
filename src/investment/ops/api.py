@@ -308,10 +308,9 @@ async def handle_stack(request: web.Request) -> web.Response:
     # three extra `/api/portfolio` round trips from the page.
     #
     # `ms-trend-baseline` JOINS THIS CHART LIST but NOT `BENCHMARK_PORTFOLIOS`
-    # (owner, 2026-08-19): that frozenset also governs challenger-search
-    # exclusion and ranking semantics (CLAUDE.md "Ranking rule"), which the
-    # request was never about — it is the retained bridge's control arm, not a
-    # yardstick a proposal is measured against. A chart-local list keeps the
+    # (owner, 2026-08-19): that frozenset also governs ranking semantics
+    # (CLAUDE.md "Ranking rule"), which the request was never about — it is the
+    # stack's control arm, not a yardstick. A chart-local list keeps the
     # display choice from silently widening a rule with other readers.
     benchmark_ids = [*sorted(BENCHMARK_PORTFOLIOS), TREND_BASELINE_PORTFOLIO_ID]
     benchmark_rows = await _rows(

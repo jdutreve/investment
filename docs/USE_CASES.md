@@ -2,6 +2,15 @@
 
 See REVISION_NOTES.md for V1 scope and core concepts.
 
+> **ADR-017 (2026-12-13): the defender role and the Dalio bridge are retired.**
+> Where this file speaks of a defender, a challenger, switch or reallocation
+> proposals, their gates, the 0.4/0.6 blend, `replay.py` or `replay_report`, it
+> describes what existed before that date. The ranking has no defender; a
+> snapshot flags `breaches_drawdown_rule`; a proposal names its `book_id`; the
+> engine every rotating book is priced on is `mechanical/book_nav.py`. The
+> schema (`db/schema.py`) is the authority.
+
+
 > **ADR-007 (accepted 2026-07-20) — see `docs/V1_STRATEGY.md`.** For the adopted
 > market-signal monthly stack, UC7 (portfolio ranking) becomes a MONITORING view, not
 > the decision, and UC8's switch-gates + `0.4·scenario + 0.6·favors`

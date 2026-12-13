@@ -25,9 +25,9 @@ async def db(tmp_path: Path) -> AsyncIterator[InvestmentDB]:
         "VALUES ('worker', 'w', 0, 't', '2026-01-01')"
     )
     await conn.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, fx_usd_exposure, trace, "
-        "updated_at) VALUES ('worker-portfolio', 'w', 'worker', 0, 1, 'USD', "
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, fx_usd_exposure, "
+        "trace, updated_at) VALUES ('worker-portfolio', 'w', 'worker', 1, 'USD', "
         "'all-weather-USD', '{\"cash\": 100}', -25.0, 60.0, 'accumulation', 100.0, 't', "
         "'2026-01-01')"
     )

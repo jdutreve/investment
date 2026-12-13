@@ -275,7 +275,7 @@ def test_the_live_path_leads_the_prompt() -> None:
     list did not have it at all."""
     assert SKILL_ORDER[0] == "skill-read-market-signal.md"
     skills = load_skills()
-    assert skills.index("read the market-signal decision") < skills.index("retained bridge")
+    assert skills.index("read the market-signal decision") < skills.index("explain the ranking")
 
 
 def test_an_unlisted_skill_is_appended_not_dropped(tmp_path: Path) -> None:
@@ -289,12 +289,11 @@ def test_an_unlisted_skill_is_appended_not_dropped(tmp_path: Path) -> None:
 
 def test_the_skills_carry_the_contracts_the_gates_enforce() -> None:
     """A skill that taught something the gates refuse would spend cycles on
-    retries. These three are each ALSO enforced mechanically, so the prompt and
+    retries. These two are each ALSO enforced mechanically, so the prompt and
     the gate must agree."""
     skills = load_skills()
     assert "[-10, +10]" in skills  # EvaluationDraft's Field bounds
     assert "neutral" in skills  # the fourth Literal verdict
-    assert "0.4 x scenario + 0.6 x structural" in skills  # the blend, now mechanical
 
 
 def test_the_persona_says_what_a_dormant_invariant_is() -> None:
@@ -303,14 +302,6 @@ def test_the_persona_says_what_a_dormant_invariant_is() -> None:
     today (`decision_cycle.render_context`), and a label nobody explained is a
     label a model is free to ignore."""
     assert "`dormant`" in WORKER_SYSTEM_PROMPT
-
-
-def test_the_bridge_skill_says_it_is_the_bridge() -> None:
-    """The docs cleanup's point, applied where a model actually reads it: the
-    superseded path must not read as live instruction."""
-    text = (SKILLS_DIR / "skill-the-retained-bridge.md").read_text()
-    assert "NONE OF THIS IS THE LIVE ALLOCATION" in text
-    assert "ADR-012" in text  # stated where the bridge says it does not allocate
 
 
 def test_the_live_skill_separates_an_assessment_from_a_rule_challenge() -> None:

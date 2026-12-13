@@ -183,9 +183,9 @@ async def _seed_zoom_targets(db: InvestmentDB) -> None:
         "('c2', 'inv1', 'ctx', '2026-06-01', '2026-08-24', 'neutral', 'backtest', NULL)"
     )
     await cmd(
-        "INSERT INTO proposal (id, date, proposal_type, defender_id, recommendation, "
-        "market_context, reasoning, trace, created_at) VALUES ('prop1', '2026-05-01', 'switch', "
-        "'def', 'monitor', '{}', 'r', 't', '2026-05-01')"
+        "INSERT INTO proposal (id, date, proposal_type, book_id, recommendation, "
+        "market_context, reasoning, trace, created_at) VALUES ('prop1', '2026-05-01', "
+        "'switch', 'def', 'monitor', '{}', 'r', 't', '2026-05-01')"
     )
 
 

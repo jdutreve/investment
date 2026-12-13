@@ -1,7 +1,6 @@
 """Portfolio ranking (docs/TASKS.md Phase 5bis `snapshots.py`, UC7) — the
 ranking rule pinned in docs/DATA_MODELS.md "Ranking rule" / CLAUDE.md
-"Ranking rule", applied to every enabled Portfolio (defender included, never
-privileged).
+"Ranking rule", applied to every enabled Portfolio.
 
 Split the same way as `market/regime.py` / `mechanical/ratios.py`: a PURE
 core (`rank_portfolios`, directly unit-testable) and a thin async DB layer
@@ -20,8 +19,6 @@ from investment.market.liquidity import liquidity_state
 from investment.market.regime import FRAMEWORK_ID
 from investment.mechanical.gates import Caps, drawdown_ok, effective_caps
 
-GAP_FIELDS = ("sharpe_rolling", "sortino_rolling", "calmar_rolling", "max_drawdown")
-
 # A portfolio is COMPARABLE once its record fills the window every indicator is
 # computed over (36 months). Below that, a Sortino or a Calmar is a figure of
 # another period: on 2026-11-29 five sessions gave a Calmar of 5.5.
@@ -33,7 +30,6 @@ COMPARABLE_OBS = int(SYSTEM_THRESHOLDS["rolling_window_days"])
 @dataclasses.dataclass(frozen=True)
 class ValuationRow:
     portfolio_id: str
-    defender: bool
     framework_id: str
     designed_regime_type_id: str | None
     primary_strategy_id: str | None
@@ -66,19 +62,9 @@ class ValuationRow:
 class RankedRow:
     row: ValuationRow
     rank: int
-    gap_to_defender: dict[str, float | None] | None
-    # Breaching the binding drawdown rule "keeps the row ranked but excludes it
-    # from defender role and proposal candidacy" (CLAUDE.md "Ranking rule") —
-    # hence a field beside `rank` rather than a reordering: it changes what the
-    # row is ELIGIBLE for, never where it sits.
-    excluded_from_candidacy: bool = False
-
-
-def _gap_to_defender(row: ValuationRow, defender: ValuationRow) -> dict[str, float | None]:
-    def delta(a: float | None, b: float | None) -> float | None:
-        return None if a is None or b is None else round(a - b, 6)
-
-    return {field: delta(getattr(row, field), getattr(defender, field)) for field in GAP_FIELDS}
+    # Breaching the binding drawdown rule keeps the row ranked and flags it
+    # (CLAUDE.md "Ranking rule"): a field beside `rank`, never a reordering.
+    breaches_drawdown_rule: bool = False
 
 
 def is_comparable(observations: int) -> bool:
@@ -149,22 +135,16 @@ def rank_portfolios(
     NO CALMAR FLOOR (owner, 2026-11-29: "too penalising"). Until then a Calmar
     below 1.0 sent a row to the bottom: that day spy-USD, at 0.98 with the third
     best Sortino, was ranked last, behind a portfolio five sessions old. Calmar
-    still breaks Sortino ties, and the bridge's proposal gate keeps its own
-    floor (`proposal_calmar_min`).
+    still breaks Sortino ties.
 
     `user_caps` (the `user_profile` row) turns on the second, INDEPENDENT rule
-    of the same paragraph: a row breaching the binding drawdown cap "keeps the
-    row ranked but excludes it from defender role and proposal candidacy". It
-    does not move — it is flagged, per row, against the STRICTER of the user cap
+    of the same paragraph: a row breaching the binding drawdown cap stays
+    ranked. It does not move — it is flagged, per row, against the STRICTER of the user cap
     and the portfolio's own rule (`gates.effective_caps`). Optional so the pure
     ordering stays callable without a profile; then nothing is flagged, which is
     the honest answer when no cap was supplied rather than a silent 'compliant'."""
     if not rows:
         return []
-    defender = next((r for r in rows if r.defender), None)
-    if defender is None:
-        raise ValueError("rank_portfolios: no defender in rows")
-
     ordered = _order_by_rule(
         [r for r in rows if is_comparable(r.observations)], tiebreak_window
     ) + _order_by_rule([r for r in rows if not is_comparable(r.observations)], tiebreak_window)
@@ -173,8 +153,7 @@ def rank_portfolios(
         RankedRow(
             row=row,
             rank=i,
-            gap_to_defender=None if row.defender else _gap_to_defender(row, defender),
-            excluded_from_candidacy=breaches_drawdown_rule(row, user_caps),
+            breaches_drawdown_rule=breaches_drawdown_rule(row, user_caps),
         )
         for i, row in enumerate(ordered, start=1)
     ]
@@ -200,11 +179,9 @@ def binding_caps(row: ValuationRow, user_caps: dict[str, Any] | None) -> Caps | 
 
 
 def breaches_drawdown_rule(row: ValuationRow, user_caps: dict[str, Any] | None) -> bool:
-    """Whether this row breaches its binding drawdown cap, and is therefore
-    excluded from the defender role and from proposal candidacy (CLAUDE.md
-    "Ranking rule"). Evaluated through `gates.drawdown_ok`, the SAME predicate
-    `switch_gates` refuses a challenger with — so the flag the digest shows and
-    the gate that would block the proposal can never disagree.
+    """Whether this row breaches its binding drawdown cap (CLAUDE.md "Ranking
+    rule"). Evaluated through `gates.drawdown_ok`, the predicate Writeback binds
+    the stack's proposals with, so the flag and the cap can never disagree.
 
     An unmeasured drawdown does not breach (`drawdown_ok`: "unmeasured is not
     bad"), and neither does a row judged with no profile in hand."""
@@ -299,7 +276,7 @@ async def _valuation_rows(db: InvestmentDB) -> list[ValuationRow]:
     thresholds on this output; a ranking that can shuffle under a VACUUM or a
     query-planner change is not evidence)."""
     rows = await db.query(
-        "SELECT portfolio.id, portfolio.defender, portfolio.framework_id, portfolio.allocation, "
+        "SELECT portfolio.id, portfolio.framework_id, portfolio.allocation, "
         "portfolio.max_drawdown_rule, portfolio.max_single_asset_pct, "
         "portfolio.sharpe_rolling, portfolio.sortino_rolling, portfolio.calmar_rolling, "
         "portfolio.max_drawdown, portfolio.volatility, portfolio.cagr, "
@@ -320,7 +297,6 @@ async def _valuation_rows(db: InvestmentDB) -> list[ValuationRow]:
     return [
         ValuationRow(
             portfolio_id=r["id"],
-            defender=bool(r["defender"]),
             framework_id=r["framework_id"],
             designed_regime_type_id=r["designed_regime_type_id"],
             primary_strategy_id=r["primary_strategy_id"],
@@ -369,11 +345,10 @@ def _row_trace(ranked: RankedRow, tiebreak_window: float, user_caps: dict[str, A
     # The two `is not None` are TYPE NARROWING, not logic: an excluded row
     # necessarily has both a cap and a measured drawdown (`breaches_drawdown_
     # rule` returns False without them).
-    if ranked.excluded_from_candidacy and caps is not None and row.max_drawdown is not None:
+    if ranked.breaches_drawdown_rule and caps is not None and row.max_drawdown is not None:
         parts.append(
             f"Drawdown {row.max_drawdown * 100:.1f}% breaches the binding "
-            f"{caps.max_drawdown_pct:.0f}% rule -> excluded from defender role and "
-            "proposal candidacy (the row keeps its rank)."
+            f"{caps.max_drawdown_pct:.0f}% rule (the row keeps its rank)."
         )
     return " ".join(parts)
 
@@ -386,8 +361,8 @@ async def build_snapshot(
     `portfolio_weekly_snapshot` row per portfolio, and appends a RankingEvent
     for the batch BEFORE the snapshot rows (CLAUDE.md 'EventLog' rule).
 
-    The `user_profile` read is what arms the drawdown-exclusion flag; without a
-    profile row the ranking still runs and simply asserts no exclusion."""
+    The `user_profile` read is what arms the drawdown flag; without a profile
+    row the ranking still runs and simply asserts no breach."""
     snapshot_date = snapshot_date or date.today()
     valuation_rows = await _valuation_rows(db)
     if not valuation_rows:
@@ -410,7 +385,6 @@ async def build_snapshot(
                     {
                         "rank": rr.rank,
                         "portfolio_id": rr.row.portfolio_id,
-                        "defender": rr.row.defender,
                         "sortino_rolling": rr.row.sortino_rolling,
                         "calmar_rolling": rr.row.calmar_rolling,
                     }
@@ -441,18 +415,17 @@ async def build_snapshot(
             row = rr.row
             await db.command(
                 "INSERT OR REPLACE INTO portfolio_weekly_snapshot "
-                "(date, portfolio_id, defender, framework_id, designed_regime_type_id, "
+                "(date, portfolio_id, framework_id, designed_regime_type_id, "
                 " primary_strategy_id, allocation, rank, sharpe_rolling, sortino_rolling, "
                 " calmar_rolling, max_drawdown, nav, volatility, cagr, return_3m, return_6m, "
-                " return_1y, return_3y, return_5y, gap_to_defender, market_context, "
-                " recommendation, excluded_from_candidacy, trace) "
-                "VALUES (:date, :portfolio_id, :defender, :framework_id, "
+                " return_1y, return_3y, return_5y, market_context, "
+                " breaches_drawdown_rule, trace) "
+                "VALUES (:date, :portfolio_id, :framework_id, "
                 " :designed_regime_type_id, :primary_strategy_id, :allocation, :rank, :sharpe, "
-                " :sortino, :calmar, :mdd, :nav, :vol, :cagr, :r3m, :r6m, :r1y, :r3y, :r5y, :gap, "
-                " :context, :recommendation, :excluded, :trace)",
+                " :sortino, :calmar, :mdd, :nav, :vol, :cagr, :r3m, :r6m, :r1y, :r3y, :r5y, "
+                " :context, :breaches, :trace)",
                 date=snapshot_date.isoformat(),
                 portfolio_id=row.portfolio_id,
-                defender=row.defender,
                 framework_id=row.framework_id,
                 designed_regime_type_id=row.designed_regime_type_id,
                 primary_strategy_id=row.primary_strategy_id,
@@ -470,13 +443,8 @@ async def build_snapshot(
                 r1y=row.return_1y,
                 r3y=row.return_3y,
                 r5y=row.return_5y,
-                gap=json.dumps(rr.gap_to_defender) if rr.gap_to_defender is not None else None,
                 context=json.dumps(context),
-                # 'maintain' for the defender, 'monitor' for challengers —
-                # Writeback (M8) upgrades to 'paper-test' after a proposal
-                # gate passes (docs/TASKS.md portfolio_weekly_snapshot spec).
-                recommendation="maintain" if row.defender else "monitor",
-                excluded=rr.excluded_from_candidacy,
+                breaches=rr.breaches_drawdown_rule,
                 trace=_row_trace(rr, tiebreak_window, user_caps),
             )
 

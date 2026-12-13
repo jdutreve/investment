@@ -31,8 +31,7 @@ from pydantic_ai.models.test import TestModel
 from investment.db.sqlite import InvestmentDB
 from investment.mechanical import agentic_replay as AR
 from investment.mechanical.invariants import definition_fingerprint
-from investment.mechanical.market_signal import BOOK_PORTFOLIO_IDS, STACK_TICKERS
-from investment.mechanical.replay import load_inputs
+from investment.mechanical.market_signal import BOOK_PORTFOLIO_IDS, STACK_TICKERS, load_series
 from investment.planner.post import PlannerPost
 from investment.planner.pre import PlannerPre
 from investment.worker.agent import build_worker_agent
@@ -55,15 +54,6 @@ THRESHOLDS: dict[str, float] = {
     "invariant_verdict_confidence": 0.95,
     "invariant_null_score": 0.5,
     "replay_cost_bps": 23.0,
-    "replay_confirmation_weeks": 2.0,
-    "proposal_sortino_gap_min": 0.02,
-    "proposal_calmar_min": 1.5,
-    "proposal_min_allocation_change_pts": 5.0,
-    "proposal_max_turnover_pct": 30.0,
-    "blend_scenario_weight": 0.4,
-    "blend_favors_weight": 0.6,
-    "proposal_invariant_weight_min": 0.1,
-    "proposal_cooldown_weeks": 4.0,
     "proposal_outcome_weeks": 12.0,
 }
 DEFENDER_ALLOCATION = {"SPY": 50.0, "GLD": 25.0, "IEF": 25.0}
@@ -106,10 +96,10 @@ async def _seed(db: InvestmentDB) -> None:
         "'b', 'accumulation', 12, -25.0, 50.0, '2000-01-01', '2000-01-01')"
     )
     await cmd(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "('def-pf', 'D', 'fw', 1, 1, 'USD', 'b', :alloc, -25.0, 50.0, 'accumulation', 'tr', "
-        "'2026-01-01')",
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES ('def-pf', 'D', 'fw', 1, 'USD', 'b', :alloc, -25.0, 50.0, "
+        "'accumulation', 'tr', '2026-01-01')",
         alloc=json.dumps(DEFENDER_ALLOCATION),
     )
     # The cognitive book the Worker reallocates — seeded at the defender's
@@ -117,25 +107,25 @@ async def _seed(db: InvestmentDB) -> None:
     # reallocation the two are identical by construction, which is exactly what
     # makes A' start equal to B.
     await cmd(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "('worker-book', 'Cognitive Book', 'fw', 0, 1, 'USD', 'b', :alloc, -25.0, 50.0, "
-        "'accumulation', 'tr', '2026-01-01')",
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES ('worker-book', 'Cognitive Book', 'fw', 1, 'USD', 'b', :alloc, -25.0, "
+        "50.0, 'accumulation', 'tr', '2026-01-01')",
         alloc=json.dumps(DEFENDER_ALLOCATION),
     )
     # arm 2's measurement book — reset to the stack's target each month
     await cmd(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "('worker-stack-book', 'On the stack', 'fw', 0, 0, 'USD', 'b', '{}', -25.0, 50.0, "
-        "'accumulation', 'tr', '2026-01-01')"
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES ('worker-stack-book', 'On the stack', 'fw', 0, 'USD', 'b', '{}', -25.0, "
+        "50.0, 'accumulation', 'tr', '2026-01-01')"
     )
     for book_id in BOOK_PORTFOLIO_IDS.values():
         await cmd(
-            "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, "
-            "benchmark, allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, "
-            "updated_at) VALUES (:id, :id, 'fw', 0, 0, 'USD', 'b', '{}', -25.0, 50.0, "
-            "'accumulation', 'tr', '2026-01-01')",
+            "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+            "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+            "VALUES (:id, :id, 'fw', 0, 'USD', 'b', '{}', -25.0, 50.0, 'accumulation', 'tr', "
+            "'2026-01-01')",
             id=book_id,
         )
     # The invariant the Worker cites — integrated and ACTIVE ('always'), because
@@ -256,7 +246,7 @@ async def _run(live: Path, tmp_path: Path, *, innovations: bool = False) -> Any:
     FACTORY pushes onto, because the agents do not exist until the episode opens
     its snapshot — which is the whole point of the factory."""
     db = InvestmentDB(live)
-    inputs = await load_inputs(db)
+    calendar = (await load_series(db)).calendar
     await db.close()
 
     query = TestModel(custom_output_args={"corpus_queries": [], "zooms": []})
@@ -301,7 +291,7 @@ async def _run(live: Path, tmp_path: Path, *, innovations: bool = False) -> Any:
             name="gfc",
             opens=OPENS,
             closes=CLOSES,
-            inputs=inputs,
+            calendar=calendar,
             make_agents=make_agents,
             system_thresholds=THRESHOLDS,
         )

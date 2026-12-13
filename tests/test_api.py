@@ -48,9 +48,9 @@ async def db(tmp_path: Path) -> AsyncIterator[InvestmentDB]:
         "'2026-01-01', '2026-01-01')"
     )
     await conn.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) VALUES "
-        "('ms-stack', 'Stack', '4s', 1, 1, 'USD', 'SPY', '{\"SPY\": 60, \"IEF\": 40}', "
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
+        "VALUES ('ms-stack', 'Stack', '4s', 1, 'USD', 'SPY', '{\"SPY\": 60, \"IEF\": 40}', "
         "-25.0, 60.0, 'accumulation', 't', '2026-01-01')"
     )
     for day in range(1, 8):
@@ -68,12 +68,12 @@ async def db(tmp_path: Path) -> AsyncIterator[InvestmentDB]:
     # stack holds one allocation at a time rather than four positions, and
     # never surfaces in `portfolio_weekly_snapshot` (ranking) for that reason.
     await conn.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
-        "allocation, max_drawdown_rule, max_single_asset_pct, phase, return_1y, sharpe_rolling, "
-        "sortino_rolling, calmar_rolling, trace, updated_at) VALUES "
-        "('ms-slowdown-book', 'Slowdown Book', '4s', 0, 0, 'USD', 'SPY', "
-        "'{\"VCIT\": 50, \"IEF\": 40}', -25.0, 60.0, 'accumulation', 0.072, 0.25, 0.36, 0.77, "
-        "'t', '2026-01-01')"
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
+        "allocation, max_drawdown_rule, max_single_asset_pct, phase, return_1y, "
+        "sharpe_rolling, sortino_rolling, calmar_rolling, trace, updated_at) VALUES "
+        "('ms-slowdown-book', 'Slowdown Book', '4s', 0, 'USD', 'SPY', '{\"VCIT\": 50, "
+        "\"IEF\": 40}', -25.0, 60.0, 'accumulation', 0.072, 0.25, 0.36, 0.77, 't', "
+        "'2026-01-01')"
     )
     await conn.append_event(
         type="MarketSignalDecisionEvent",
@@ -88,10 +88,9 @@ async def db(tmp_path: Path) -> AsyncIterator[InvestmentDB]:
         },
     )
     await conn.command(
-        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, defender, framework_id, "
-        "allocation, rank, sortino_rolling, calmar_rolling, market_context, recommendation, "
-        "trace) VALUES (:d, 'ms-stack', 1, '4s', '{\"SPY\": 60}', 1, 1.4, 1.2, '{}', "
-        "'maintain', 't')",
+        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, framework_id, "
+        "allocation, rank, sortino_rolling, calmar_rolling, market_context, trace) "
+        "VALUES (:d, 'ms-stack', '4s', '{\"SPY\": 60}', 1, 1.4, 1.2, '{}', 't')",
         d=SNAPSHOT_DATE,
     )
     yield conn

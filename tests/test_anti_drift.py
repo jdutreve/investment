@@ -32,7 +32,7 @@ import pytest
 
 from investment.db.sqlite import InvestmentDB
 from investment.mechanical import market_signal as MS
-from investment.mechanical.replay import NavMetrics
+from investment.mechanical.book_nav import NavMetrics
 
 # The owner's live database (.env `DB_PATH`, documented in .env.example). Read
 # from the environment first so the check follows a relocated database rather

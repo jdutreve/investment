@@ -1,7 +1,7 @@
 # Skill — read the market-signal decision
 
 **This is your contribution to the allocation that is actually live.** The other
-skills serve the knowledge factory and the retained bridge; this one is the
+skills serve the knowledge factory and the ranking; this one is the
 adopted path, and it is the reason you are called at all on a decision month.
 
 **What already happened before you saw the context.** A mechanical rule read the

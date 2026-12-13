@@ -16,11 +16,9 @@ import { allocation, num, pct, signClass } from "../format";
  *
  * THE PORTFOLIO COLUMN SAYS WHAT EACH ROW HOLDS (owner, 2026-11-29): the
  * allocation stored with the snapshot, so a past date shows what was held then.
- * The benchmark badge is gone from it; the rule stands (the challenger search
- * applies it), only the label went. A record under 36 months is ranked after
- * the others (`snapshots.COMPARABLE_OBS`), which the note under the table says. The
- * one badge left is `excluded`: the row breaches the user drawdown rule, so it
- * is ranked but barred from the defender role and from proposal candidacy.
+ * A record under 36 months is ranked after the others
+ * (`snapshots.COMPARABLE_OBS`), which the note under the table says. The one
+ * badge is `breach`: the row breaches the user drawdown rule and keeps its rank.
  *
  * THE PERIOD-MATCHED RETURN IS 3y, NOT 1y — owner correction, 2026-08-15: "the return's
  * horizon must match the risk's". Sortino/Sharpe/Calmar/Max DD
@@ -75,9 +73,9 @@ const COLUMNS: Column[] = [
     render: (row) => (
       <>
         <Link to={`/portfolio/${String(row.portfolio_id)}`}>{String(row.portfolio_id)}</Link>
-        {row.excluded_from_candidacy ? (
+        {row.breaches_drawdown_rule ? (
           <span className="badge excluded" title="breaches the user drawdown rule">
-            excluded
+            breach
           </span>
         ) : null}
         <span className="cell-sub">{allocation(row.allocation)}</span>

@@ -2,7 +2,7 @@
 
 Local single-user agent that builds retirement capital (Phase 1: accumulation).
 V1 = portfolio ranking + weekly digest (Telegram, local outbox, and a Gmail
-draft — ADR-015) + paper-mode proposals (switch defender / reallocate).
+draft — ADR-015) + paper-mode proposals of the market-signal stack.
 **V1 never executes a trade**; cognition is fully autonomous (no
 user-validation gate — ADR-006), the owner alone places orders. V2 adds
 auto-execution and learning from real performance.
@@ -11,24 +11,16 @@ auto-execution and learning from real performance.
 > ADOPTED allocation strategy is now the **market-signal monthly countercyclical
 > stack** (market-priced credit-spread/slope regime → 4 concentrated books +
 > trend overlay, MONTHLY cadence), not the seeded Dalio 4-quadrant
-> portfolio rotation. **The non-negotiables below that describe the weekly
-> chain, FAVORS and the ranking rule still hold, but as the RETAINED BRIDGE**,
-> NOT the live allocation path. Where a rule below governs allocation, the
-> market-signal stack path in V1_STRATEGY supersedes it; where it governs the caps,
-> the caps still bind (stricter-of enforcement is unchanged).
+> portfolio rotation.
 >
-> **ADR-014 (2026-08-15) — the bridge is PERMANENT, demoted and never retired.**
-> The earlier wording ("not deleted until forward paper-mode earns the switch")
-> promised a deletion that will not come: the three grounds for it all dissolved
-> (the Worker's lever with ADR-012, the calendar dependency when the stack got
-> its own clock, the benchmark role when `ms-trend-baseline` took it), and what
-> keeps the bridge is a reason nobody had written down — it is the FAVORS PEER
-> SET that makes `outcomes.strategy_probation_check` a measurement instead of a
-> comparison with one rival. Its scenario-driven UC8 and cognitive reallocation
-> blend are gone regardless (ADR-012); the 0.4/0.6 blend survives as pure
-> mechanics inside `replay.py`. The `defender` flag stays on
-> `4s-balanced-defender`, because `replay.load_inputs` reads that flag to build
-> M6's B arm.
+> **ADR-017 (2026-12-13) — the bridge and its defender are RETIRED** (owner:
+> "our strategy and priorities have moved towards more value"; supersedes
+> ADR-014). No portfolio is a defender; the bridge's replay, calibration,
+> switch/reallocation gates and blend are deleted; the engine every rotating
+> book is priced on stays in `mechanical/book_nav.py`. The strategies, FAVORS,
+> backtests and scenarios stay: FAVORS is the peer set that makes
+> `outcomes.strategy_probation_check` a measurement. The static portfolios stay
+> in the ranking as portfolios (`4s-balanced-defender` is now `4s-balanced`).
 
 ## Documentation map — load on demand
 
@@ -331,8 +323,7 @@ changed. The 2026-10-17 year-on-year repair had left every record reading
 inflation, growth or a real rate measured on the misread series for four
 weeks, and nothing said so. Details: docs/ARCHITECTURE.md "Birth maturation".
 
-**Ranking rule** — all enabled portfolios ranked together, defender included,
-never privileged. Sort: `sortino_rolling` DESC, with Sortino ties GROUPED, not
+**Ranking rule** — all enabled portfolios ranked together, none privileged. Sort: `sortino_rolling` DESC, with Sortino ties GROUPED, not
 compared pairwise: a row joins the current group while within 0.02 of that
 group's LEADER (highest Sortino), else opens a new group and leads it. Within
 a group: `calmar_rolling` DESC, then `max_drawdown` (less negative wins).
@@ -343,14 +334,9 @@ order (M4).
 A record shorter than the 756-day window is NOT COMPARABLE and is ranked after
 every other portfolio (`snapshots.is_comparable`). NO CALMAR FLOOR (owner,
 2026-11-29): a Calmar below 1.0 used to send a row to the bottom, which ranked
-spy-USD last at 0.98. TWO things keep a row ranked while
-barring it from the defender role and proposal candidacy, and they are separate
-rules with separate mechanisms: breaching the user DRAWDOWN rule (stamped on the
-snapshot as `excluded_from_candidacy`, `snapshots.breaches_drawdown_rule`), and
-being a BENCHMARK (`seed_data.BENCHMARK_PORTFOLIOS` = `all-weather-USD`,
-`spy-USD` — refused by kind in the challenger search, and carrying no flag,
-since the flag means the drawdown one). A yardstick is ranked so it is seen and
-never proposed so it cannot be bought.
+spy-USD last at 0.98. Breaching the user DRAWDOWN rule keeps a row ranked and
+flags it (`breaches_drawdown_rule` on the snapshot). A BENCHMARK
+(`seed_data.BENCHMARK_PORTFOLIOS`) is ranked so it is seen, and carries no flag.
 
 **Binding caps** — `user_profile.max_single_asset_pct` (**60%** since 2026-08-14
 for the tight-flat book's SPY 60, where the equity dial's Sortino peaks; 50 by
@@ -359,10 +345,8 @@ allocation, not the largest ticker — `SPY 50 / VTI 20` is 70% of one exposure 
 and `/cap <pct>` moves it) and
 `max_drawdown_pct` (**-25%**, raised from -15% by ADR-007 for the
 accumulation-horizon market-signal stack; it bounds the STACK's realized drawdown,
-not each book standalone) bind the defender role and ALL proposal candidacy;
-per-portfolio rules may only be STRICTER. Writeback enforces the stricter of
-the two and blocks any violating proposal — **on the ranking/bridge paths.
-ADR-009 scopes the DRAWDOWN leg out of the market-signal path**: it is measured
+not each book standalone) bind every proposal; per-portfolio rules may only be
+STRICTER. **ADR-009 scopes the DRAWDOWN leg out of the market-signal path**: it is measured
 there on the stack's 36-month rolling drawdown and raises a digest ALERT,
 because refusing a proposal cannot exit a position, only freeze one — and the
 proposal blocked during a drawdown is the trend overlay's flight to safety. The
@@ -371,8 +355,6 @@ IEF **and the cash fallback** (ADR-007's second addendum, extended 2026-08-08
 after the cap froze the stack in its stale book on four of the seven 2022 dates
 of the M8b run). Same reason as the drawdown leg: a refusal cannot exit a
 position, and the target being refused was the flight to safety itself.
-`reallocation_gates` takes the same exemption for the bridge's mechanical
-blend, which is now its only cognitive-free caller (ADR-012).
 
 **Trading costs (ADR-010)** — ONE rate, `ratios.TRADING_COST_BPS` = **23 bps
 per order** (Saxo actual; no FX leg, every portfolio is USD in a USD account),
@@ -395,11 +377,7 @@ MEASURES it instead of applying it once on conviction.
 
 This subsumes ADR-011 rather than contradicting it: its gate 0 refused cognitive
 reallocations aimed at the stack, and there are none left to refuse, so the
-property holds by construction. The retained bridge's defender is now purely
-mechanical (`replay.py` applies the 0.4/0.6 blend through `blend_allocation` +
-`reallocation_gates`), which makes it the cleaner benchmark — two mechanical
-policies compared, no LLM variance inside either. Two days of M8b runs are the
-evidence, and ADR-012 records both what they show and what they do not.
+property holds by construction.
 
 **Mechanical calculations** — Sharpe/Sortino/Calmar in numpy/pandas, no LLM;
 rolling window 756 trading days; cumulative `return_3m/6m/1y/3y/5y` on
@@ -420,7 +398,7 @@ value became KNOWABLE (publication-dated, ALFRED first-release); replay and
 maturation are point-in-time by construction (`ts ≤ t`).
 
 **Entities** — 13 vertices, 11 relations (5 M:N tables + 6 FK columns),
-3 time-series, 15 document tables (10 in the spec + `curated_passage` the M7
+3 time-series, 14 document tables (9 in the spec, `replay_report` gone with the bridge, + `curated_passage` the M7
 curation checkpoint, `innovation` the recurrence ledger, `revision_measurement`
 the measured-verdict ledger, `forecast` the Worker's scored forecasts,
 `literature_reading` which notes state a long-horizon claim). These counts named what existed when they were

@@ -17,16 +17,7 @@ from investment.db.sqlite import InvestmentDB
 from investment.writeback import writeback as W
 
 USER = {"max_single_asset_pct": 50.0, "max_drawdown_pct": -25.0}
-THRESHOLDS = {
-    "proposal_sortino_gap_min": 0.02,
-    "proposal_calmar_min": 1.5,
-    "proposal_min_allocation_change_pts": 5.0,
-    "proposal_max_turnover_pct": 30.0,
-    "blend_scenario_weight": 0.4,
-    "blend_favors_weight": 0.6,
-    "proposal_invariant_weight_min": 0.1,
-    "proposal_cooldown_weeks": 4.0,
-}
+THRESHOLDS = {}
 
 
 # -- pure: effective_caps + gate-6 predicate ---------------------------------
@@ -90,9 +81,9 @@ async def _seed(db: InvestmentDB) -> None:
         "VALUES ('4s', 'F', 1, 't', '2026-01-01')"
     )
     await cmd(
-        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, defender, framework_id, "
-        "allocation, rank, market_context, recommendation, trace) VALUES ('2026-07-01', 'def-pf', "
-        "1, '4s', '{\"SPY\": 50, \"GLD\": 25, \"IEF\": 25}', 1, '{}', 'maintain', 't')"
+        "INSERT INTO portfolio_weekly_snapshot (date, portfolio_id, framework_id, "
+        "allocation, rank, market_context, trace) VALUES ('2026-07-01', 'def-pf', '4s', "
+        "'{\"SPY\": 50, \"GLD\": 25, \"IEF\": 25}', 1, '{}', 't')"
     )
 
 

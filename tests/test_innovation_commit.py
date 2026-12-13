@@ -17,8 +17,8 @@ from investment.corpus.embedding import to_blob
 from investment.db.seed_data import INVARIANT_AUTHOR_CONFIG
 from investment.db.sqlite import InvestmentDB
 from investment.mechanical import rule_revision
+from investment.mechanical.book_nav import NavMetrics
 from investment.mechanical.invariants import REFERENCE_STATUS, mature_seed_invariants
-from investment.mechanical.replay import NavMetrics
 from investment.planner.post import PostPlannerResult
 from investment.worker.result import ImprovementProposal
 from investment.writeback import writeback

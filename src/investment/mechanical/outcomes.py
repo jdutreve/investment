@@ -212,8 +212,8 @@ async def _incumbent_allocation(db: InvestmentDB, proposal: dict[str, Any]) -> d
     """What was HELD when the proposal was made — the leg the proposed
     allocation must beat.
 
-    Ranking-path proposals read the defender's weekly snapshot. A MARKET-SIGNAL
-    proposal cannot: `defender_id` names the book Portfolio, whose snapshot
+    A market-signal proposal cannot read it from a snapshot: `book_id` names
+    the book Portfolio, whose snapshot
     carries the BASE allocation, while what the stack actually held is that book
     AFTER the trend overlay (db/seed_data.py: the overlay "is applied at DECISION
     time and is NOT reflected in these static rows"). Scoring against the base
@@ -229,8 +229,6 @@ async def _incumbent_allocation(db: InvestmentDB, proposal: dict[str, Any]) -> d
     thing already available, so that is what the stack has to beat. Without any
     baseline the opening proposal could never be scored and would stay pending
     forever, which ADR-006 forbids."""
-    if proposal["proposal_type"] != "market-signal":
-        return await _allocation_at(db, str(proposal["defender_id"]), str(proposal["date"]))
     raw = proposal["market_context"]
     context = json.loads(raw) if isinstance(raw, str) else (raw or {})
     held = {str(k): float(v) for k, v in (context.get("held_allocation") or {}).items()}
@@ -260,12 +258,7 @@ async def _best_ranked_allocation(db: InvestmentDB, as_of: str) -> dict[str, flo
 
 
 async def _proposed_allocation(db: InvestmentDB, proposal: dict[str, Any]) -> dict[str, float]:
-    """What the proposal would hold (docs/ARCHITECTURE.md: "switch: challenger
-    allocation; realloc: proposed_allocation"). A switch reads the challenger
-    portfolio's allocation as of the proposal date; a reallocation carries its
-    full target inline."""
-    if proposal["proposal_type"] == "switch":
-        return await _allocation_at(db, str(proposal["challenger_id"]), str(proposal["date"]))
+    """What the proposal would hold: its full target, carried inline."""
     raw = proposal["proposed_allocation"]
     parsed = json.loads(raw) if isinstance(raw, str) else (raw or {})
     return {str(k): float(v) for k, v in parsed.items()}

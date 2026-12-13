@@ -77,9 +77,10 @@ async def _framework(db: InvestmentDB) -> None:
 async def _portfolio(db: InvestmentDB, portfolio_id: str, nav: pd.Series) -> None:
     await _framework(db)
     await db.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
         "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
-        "VALUES (:id, :id, 'f', 0, 1, 'USD', 'b', '{}', -25.0, 60.0, 'accumulation', 't', :now)",
+        "VALUES (:id, :id, 'f', 1, 'USD', 'b', '{}', -25.0, 60.0, 'accumulation', 't', "
+        ":now)",
         id=portfolio_id,
         now=TODAY.isoformat(),
     )
@@ -239,9 +240,9 @@ async def test_an_enabled_portfolio_with_no_nav_leaves_the_board_not_the_run(
     await _portfolio(db, STACK_PORTFOLIO_ID, _series("2000-01-03", 6900, 0.00020))
     await _portfolio(db, TREND_BASELINE_PORTFOLIO_ID, _series("2000-01-03", 6900, 0.00030))
     await db.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
         "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
-        "VALUES ('navless', 'navless', 'f', 0, 1, 'USD', 'b', '{}', -25.0, 60.0, "
+        "VALUES ('navless', 'navless', 'f', 1, 'USD', 'b', '{}', -25.0, 60.0, "
         "'accumulation', 't', :now)",
         now=TODAY.isoformat(),
     )
@@ -259,9 +260,10 @@ async def test_the_two_arms_are_the_one_thing_that_cannot_be_dropped(db: Investm
     await _portfolio(db, STACK_PORTFOLIO_ID, _series("2000-01-03", 6900, 0.00020))
     await _portfolio(db, "other", _series("2000-01-03", 6900, 0.00030))
     await db.command(
-        "INSERT INTO portfolio (id, name, framework_id, defender, enabled, currency, benchmark, "
+        "INSERT INTO portfolio (id, name, framework_id, enabled, currency, benchmark, "
         "allocation, max_drawdown_rule, max_single_asset_pct, phase, trace, updated_at) "
-        "VALUES (:id, :id, 'f', 0, 1, 'USD', 'b', '{}', -25.0, 60.0, 'accumulation', 't', :now)",
+        "VALUES (:id, :id, 'f', 1, 'USD', 'b', '{}', -25.0, 60.0, 'accumulation', 't', "
+        ":now)",
         id=TREND_BASELINE_PORTFOLIO_ID,
         now=TODAY.isoformat(),
     )
@@ -312,12 +314,10 @@ async def test_rank_history_is_read_from_the_snapshot_and_bounded(db: Investment
                 {
                     "date": stamp,
                     "portfolio_id": pid,
-                    "defender": 0,
                     "framework_id": "f",
                     "allocation": "{}",
                     "rank": rank,
                     "market_context": "{}",
-                    "recommendation": "maintain",
                     "trace": "t",
                 }
             )
