@@ -13,7 +13,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from investment.db.sqlite import InvestmentDB
 from investment.market import derivatives
+from investment.mechanical import invariants as production
 
 HERE = Path(__file__).parent
 BENCH = HERE.parent / "2026-10-05-verdict-calibration" / "bench.py"
@@ -25,6 +27,7 @@ inv = bench.inv
 
 LIVE = Path.home() / "data/investment/investment.db"
 COPY = Path(sys.argv[1])  # a scratch path for the candidate database
+PRISTINE = COPY.with_name("pristine.db")  # the live database, copied unchanged
 LAG_DAYS = 2
 LOOKBACK = 30
 INTEGRATED = "01M326ZB100SYNVEKGD1433EWT"
@@ -90,13 +93,19 @@ def timing(target: pd.Series, policy: pd.Series) -> dict:
     }
 
 
-def write_candidate(target: pd.Series) -> None:
+def copy_live(path: Path) -> None:
     src = sqlite3.connect(LIVE.resolve().as_uri() + "?mode=ro", uri=True)
-    dst = sqlite3.connect(COPY)
+    dst = sqlite3.connect(path)
     src.backup(dst)
     src.close()
+    dst.close()
+
+
+def write_candidate(target: pd.Series) -> None:
+    copy_live(COPY)
     deriv = derivatives.compute_derivatives(target, "fed_funds_policy", LOOKBACK)
     deriv = deriv.astype(object).where(pd.notna(deriv), None)
+    dst = sqlite3.connect(COPY)
     with dst:
         dst.execute("DELETE FROM market_data WHERE ticker='fed_funds_policy'")
         dst.executemany(
@@ -109,6 +118,35 @@ def write_candidate(target: pd.Series) -> None:
             ],
         )
     dst.close()
+
+
+async def production_records(path: Path) -> dict[str, dict]:
+    """DEVIATION (2026-12-13, after the first run stopped on its guard): the
+    bench reproduces production for cross-class claims only; on the corpus
+    invariant, an ABSOLUTE claim, it read 25/50 against a stored 7/22. Those
+    invariants are measured by production's own maturation on a copy."""
+    db = InvestmentDB(path)
+    try:
+        rows = await db.query("SELECT * FROM invariant WHERE condition LIKE '%fed_funds%'")
+        inputs = await production._load_measurement_inputs(db, rows)
+        out = {}
+        for row in rows:
+            r = await production._mature_one(db, row, inputs, True)
+            decided = r.confirmations + r.infirmations
+            out[r.invariant_id] = {
+                "decided": decided,
+                "confirmed": r.confirmations,
+                "neutral": r.neutral,
+                "rate": round(r.confirmations / decided, 3) if decided else None,
+                "status": r.status,
+                "stored": (
+                    int(row["confirmation_count"]),
+                    int(row["confirmation_count"]) + int(row["infirmation_count"]),
+                ),
+            }
+    finally:
+        await db.close()
+    return out
 
 
 async def rows_for(path: Path) -> dict[str, dict]:
@@ -162,14 +200,20 @@ target = target_series()
 m1_current = timing(target, stored_policy(LIVE))
 print("M1 current:", m1_current)
 current = measure(LIVE)
+if (current["H0"]["confirmed"], current["H0"]["decided"]) != (46, 69):
+    raise SystemExit(f"guard: H0 measured {current['H0']}, stored 46/69")
+copy_live(PRISTINE)
+current.update(asyncio.run(production_records(PRISTINE)))
 for rid, r in current.items():
-    want = (46, 69) if rid == "H0" else r["stored"]
-    if want is not None and want != (r["confirmed"], r["decided"]):
-        raise SystemExit(f"guard: {rid} measured {r['confirmed']}/{r['decided']}, stored {want}")
+    if r.get("stored") and r["stored"] != (r["confirmed"], r["decided"]):
+        raise SystemExit(
+            f"guard: {rid} measured {r['confirmed']}/{r['decided']}, stored {r['stored']}"
+        )
 print("guard passed")
 write_candidate(target)
 m1_target = timing(target, stored_policy(COPY))
 candidate = measure(COPY)
+candidate.update(asyncio.run(production_records(COPY)))
 result = {
     "m1": {"current": m1_current, "target": m1_target},
     "m2": {rid: {"current": current[rid], "target": candidate[rid]} for rid in current},
