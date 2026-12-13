@@ -687,6 +687,28 @@ FINDINGS: tuple[Finding, ...] = (
         record="docs/FED_POLICY_RATE_TIMING.md",
     ),
     Finding(
+        measured_on=date(2026, 12, 13),
+        about="rule",
+        question=(
+            "What does the stack's trend filter (150/300-day lines, out to IEF or cash) do "
+            "to each static portfolio, applied to every sleeve it holds?"
+        ),
+        answer="helps all six over 33 years",
+        evidence=(
+            "1993-2026: Sortino up for all six (SPY 0.71 to 0.95, permanent 0.90 to 1.00), "
+            "maximum drawdown roughly halved (SPY -55% to -22%), CAGR -0.3 to +0.4 point. "
+            "Over the last three years five of six do worse filtered (all-weather Sortino "
+            "0.63 to 0.11). The stack arms still lead filtered books: 1.13 and 1.10 against "
+            "1.03 at best."
+        ),
+        consequence=(
+            "The filter, not the book, is most of what separates the stack from a static "
+            "portfolio; the stack's own book still adds to it. A bad three years for a "
+            "filtered book is the insurance premium, not evidence against the filter."
+        ),
+        record="docs/SAME_RULES_TREND_FILTER.md",
+    ),
+    Finding(
         measured_on=date(2026, 11, 15),
         about="rule",
         question=(
