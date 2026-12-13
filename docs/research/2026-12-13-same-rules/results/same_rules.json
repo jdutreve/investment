@@ -1,0 +1,150 @@
+{
+  "4s-balanced-defender": {
+    "raw": {
+      "from": "1993-01-06",
+      "cagr": 0.0696,
+      "sortino": 0.8904,
+      "calmar": 0.3215,
+      "max_drawdown": -0.2165,
+      "sortino_3y": 0.8182,
+      "calmar_3y": 1.3499
+    },
+    "filtered": {
+      "from": "1993-01-07",
+      "cagr": 0.0672,
+      "sortino": 0.9435,
+      "calmar": 0.5765,
+      "max_drawdown": -0.1165,
+      "sortino_3y": 0.4136,
+      "calmar_3y": 1.1
+    },
+    "filtered_turnover": 55.93
+  },
+  "permanent-balanced": {
+    "raw": {
+      "from": "1993-01-06",
+      "cagr": 0.0678,
+      "sortino": 0.9038,
+      "calmar": 0.3869,
+      "max_drawdown": -0.1752,
+      "sortino_3y": 1.0544,
+      "calmar_3y": 1.1009
+    },
+    "filtered": {
+      "from": "1993-01-07",
+      "cagr": 0.0663,
+      "sortino": 0.9987,
+      "calmar": 0.676,
+      "max_drawdown": -0.098,
+      "sortino_3y": 1.0318,
+      "calmar_3y": 1.2205
+    },
+    "filtered_turnover": 46.54
+  },
+  "barbell-defensive": {
+    "raw": {
+      "from": "1993-01-06",
+      "cagr": 0.0442,
+      "sortino": 0.9371,
+      "calmar": 0.5073,
+      "max_drawdown": -0.0871,
+      "sortino_3y": 0.6774,
+      "calmar_3y": 2.6872
+    },
+    "filtered": {
+      "from": "1993-01-07",
+      "cagr": 0.0428,
+      "sortino": 0.9761,
+      "calmar": 0.7777,
+      "max_drawdown": -0.055,
+      "sortino_3y": 0.432,
+      "calmar_3y": 2.6918
+    },
+    "filtered_turnover": 25.7
+  },
+  "momentum-macro-rotation": {
+    "raw": {
+      "from": "1993-01-06",
+      "cagr": 0.0767,
+      "sortino": 0.8723,
+      "calmar": 0.2992,
+      "max_drawdown": -0.2565,
+      "sortino_3y": 1.1037,
+      "calmar_3y": 1.3159
+    },
+    "filtered": {
+      "from": "1993-01-07",
+      "cagr": 0.0764,
+      "sortino": 1.0345,
+      "calmar": 0.6738,
+      "max_drawdown": -0.1134,
+      "sortino_3y": 0.8109,
+      "calmar_3y": 1.256
+    },
+    "filtered_turnover": 56.73
+  },
+  "all-weather-USD": {
+    "raw": {
+      "from": "1993-01-06",
+      "cagr": 0.0707,
+      "sortino": 0.8684,
+      "calmar": 0.2861,
+      "max_drawdown": -0.2472,
+      "sortino_3y": 0.6312,
+      "calmar_3y": 1.1849
+    },
+    "filtered": {
+      "from": "1993-01-07",
+      "cagr": 0.0677,
+      "sortino": 0.9022,
+      "calmar": 0.4921,
+      "max_drawdown": -0.1376,
+      "sortino_3y": 0.113,
+      "calmar_3y": 0.6133
+    },
+    "filtered_turnover": 61.1
+  },
+  "spy-USD": {
+    "raw": {
+      "from": "1993-01-06",
+      "cagr": 0.1051,
+      "sortino": 0.7082,
+      "calmar": 0.1905,
+      "max_drawdown": -0.5519,
+      "sortino_3y": 1.1474,
+      "calmar_3y": 0.8991
+    },
+    "filtered": {
+      "from": "1993-01-07",
+      "cagr": 0.109,
+      "sortino": 0.9456,
+      "calmar": 0.4881,
+      "max_drawdown": -0.2234,
+      "sortino_3y": 1.0659,
+      "calmar_3y": 1.0494
+    },
+    "filtered_turnover": 44.48
+  },
+  "ms-stack": {
+    "stored": {
+      "from": "1993-11-02",
+      "cagr": 0.1032,
+      "sortino": 1.1331,
+      "calmar": 0.6756,
+      "max_drawdown": -0.1528,
+      "sortino_3y": 1.6289,
+      "calmar_3y": 1.829
+    }
+  },
+  "ms-trend-baseline": {
+    "stored": {
+      "from": "1993-11-02",
+      "cagr": 0.1019,
+      "sortino": 1.1043,
+      "calmar": 0.6666,
+      "max_drawdown": -0.1528,
+      "sortino_3y": 1.6681,
+      "calmar_3y": 1.55
+    }
+  }
+}
