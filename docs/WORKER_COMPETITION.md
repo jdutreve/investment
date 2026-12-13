@@ -43,11 +43,60 @@ decision 2026-11-29). **Shadow:** `anthropic/claude-opus-5.5`.
 
 | | confirmed useful | refuted | pending | unmeasurable | already decided |
 |---|---|---|---|---|---|
-| Gemini 4 Neon | 1 | 1 | 1 | 0 | 0 |
-| Opus 5.5 | 0 | 0 | 1 | 1 | 0 |
+| Gemini 4 Neon | 2 | 2 | 2 | 0 | 0 |
+| Opus 5.5 | 1 | 0 | 1 | 1 | 0 |
 
 Opus's process idea (flip prices on the coming order) is still awaiting the
 owner's decision and is not counted yet.
+
+## Week of 2026-12-13
+
+Same context (`PlannerContextEvent 01M9Q4ZY3MEXG5RYDNWXPK7GCN`). Opus: 330 s,
+9 tool calls, 1.01 $. Gemini: 50 tool calls, its budget, on each of its two
+runs; the first was cut at its 51st and lost (fixed in commit 32f0e37).
+
+**Gemini 4 Neon (production)**
+- *process*: the policy rate lags the FOMC's decisions → **confirmed useful**.
+  Measured on a pre-registered protocol: a median 13 days late on 106 changes
+  since 1991; the FOMC's target replaces it (docs/FED_POLICY_RATE_TIMING.md,
+  commit 2472809).
+- *data*: FRED "halted" DEXUSEU/DEXJPUS, replace them with Yahoo →
+  **refuted**. Not halted: the H.10 release is weekly, 3 to 13 days after the
+  rate. Checking it found a real defect, their 1-day dating lag (now 9), but
+  that was not the proposal's claim.
+- *new_invariant* `inv-01M9Q5S9RNHFPSG97C9RR8FYJB`: DFII5 > 1.5% and rising →
+  bonds underperform → **pending**, 4/6 at birth. A looser version of its own
+  invariant of 2026-12-06: little diversity.
+- Its own book: unchanged, SHY 50 · cash 45 · TIP 5.
+
+**Opus 5.5 (shadow)**
+- *data*: the same policy-rate lag, with the exact remedy applied (the target
+  range, `DFEDTARU`/`DFEDTARL`) → **confirmed useful**. Both models found it
+  independently.
+- *new_invariant*: the Fed hiking into a slowdown on a flat curve
+  (`fed_funds.speed > 0`, `growth.speed < 0`, `yield_slope < 0.5`) → equities
+  lag → **pending**, to be filed and measured on the target series at the next
+  seed.
+- *new_invariant*: asset managers dumping yen longs fast
+  (`asset_mgr_yen.speed < -15`) → equities lag, the carry unwind of
+  August 2024 → **pending**, to be filed at the next seed.
+- Did not repeat the FX misdiagnosis. Its own book: a quarter from cash into
+  IEF (SHY 50 · IEF 25 · TIP 5 · cash 20), on the high real yield.
+
+**Forecasts due** — the two models disagree on IEF, a discriminating pair.
+
+| Worker | Forecast | Probability | Due | Came true |
+|---|---|---|---|---|
+| Gemini | IEF below its 150-day line | 62% | 2027-01-17 | |
+| Gemini | DGS10 still above 4.80% | 78% | 2027-01-24 | |
+| Opus | SPY still below its 300-day line | 64% | 2027-01-03 | |
+| Opus | IEF still above its 150-day line | 58% | 2027-01-03 | |
+
+**Opinion (Claude, not counted):** the week's main finding was found by both.
+Opus was more diverse (a policy-error claim, a positioning claim on a new
+series) and more economical (9 calls against 50); Gemini made the week's one
+wrong diagnosis and repeated its own invariant. Opus ahead this week, on
+quality.
 
 ## Week of 2026-12-06
 
