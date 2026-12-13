@@ -704,7 +704,9 @@ FINDINGS: tuple[Finding, ...] = (
         consequence=(
             "The filter, not the book, is most of what separates the stack from a static "
             "portfolio; the stack's own book still adds to it. A bad three years for a "
-            "filtered book is the insurance premium, not evidence against the filter."
+            "filtered book is the insurance premium, not evidence against the filter. "
+            "Applied 2026-12-13 (ADR-018): the six static portfolios run the filter in "
+            "place, SPY and MSCI ACWI are ranked both raw and filtered."
         ),
         record="docs/SAME_RULES_TREND_FILTER.md",
     ),

@@ -2286,7 +2286,7 @@ SCENARIOS: list[dict[str, object]] = [
 PORTFOLIOS: list[dict[str, object]] = [
     {
         "id": "4s-balanced",
-        "name": "4 Seasons Balanced",
+        "name": "4 Seasons Balanced (trend-filtered)",
         "framework_id": "4seasons",
         "enabled": True,
         "currency": "USD",
@@ -2369,7 +2369,7 @@ PORTFOLIOS: list[dict[str, object]] = [
     },
     {
         "id": "permanent-balanced",
-        "name": "Permanent Portfolio Balanced",
+        "name": "Permanent Portfolio Balanced (trend-filtered)",
         "framework_id": "4seasons",
         "enabled": True,
         "currency": "USD",
@@ -2383,7 +2383,7 @@ PORTFOLIOS: list[dict[str, object]] = [
     },
     {
         "id": "barbell-defensive",
-        "name": "Barbell Taleb Defensive",
+        "name": "Barbell Taleb Defensive (trend-filtered)",
         "framework_id": "4seasons",
         "enabled": True,
         "currency": "USD",
@@ -2403,7 +2403,7 @@ PORTFOLIOS: list[dict[str, object]] = [
     },
     {
         "id": "momentum-macro-rotation",
-        "name": "Momentum Macro Rotation",
+        "name": "Momentum Macro Rotation (trend-filtered)",
         "framework_id": "4seasons",
         "enabled": True,
         "currency": "USD",
@@ -2648,7 +2648,7 @@ PORTFOLIOS: list[dict[str, object]] = [
         # uses. `ratios.ALL_WEATHER_ID` must keep matching this id: `vs_benchmark`
         # reads that series back for every other portfolio.
         "id": "all-weather-USD",
-        "name": "All Weather (risk parity, the passive benchmark)",
+        "name": "All Weather (risk parity, trend-filtered)",
         "framework_id": "passive",
         "enabled": True,
         "currency": "USD",
@@ -2708,6 +2708,61 @@ PORTFOLIOS: list[dict[str, object]] = [
         "single sleeve never drifts from its target, so it never rebalances and "
         "never trades. SPY rather than VTI because it is the stack's own equity "
         "sleeve, so the comparison isolates the RULE and not the instrument.",
+    },
+    {
+        # SPY UNDER THE STACK'S TREND FILTER (owner, 2026-12-13): the same rule
+        # every static portfolio now runs (`TREND_FILTERED_PORTFOLIOS`), on the
+        # market itself, beside `spy-USD` which stays raw as the market's yardstick.
+        "id": "spy-filtered",
+        "name": "SPY (trend-filtered)",
+        "framework_id": "market-signal",
+        "enabled": True,
+        "currency": "USD",
+        "benchmark": "all-weather-USD",
+        "allocation": {"SPY": 100},
+        "max_drawdown_rule": -25.0,
+        "max_single_asset_pct": 60.0,
+        "phase": "accumulation",
+        "fx_usd_exposure": 100.0,
+        "trace": "SPY under the stack's trend filter: each month, half of the "
+        "sleeve per 150/300-day average breached moves to IEF, or to cash when IEF "
+        "is below both. Compared with spy-USD, it says what the filter alone is "
+        "worth on the market.",
+    },
+    {
+        # THE WORLD MARKET, RAW AND FILTERED (owner, 2026-12-13): MSCI ACWI, the
+        # index the owner's retirement plan returns to, through IUSQ.DE — quoted
+        # in euros on Xetra and valued here in dollars (`ratios.load_price_usd`),
+        # so it is ranked on the same footing as every other row. Daily from
+        # 2011-10, so its 36-month window fills from 2014 (raw) and 2015 (filtered).
+        "id": "iusq-USD",
+        "name": "MSCI ACWI (IUSQ.DE in USD, bought and held)",
+        "framework_id": "passive",
+        "enabled": True,
+        "currency": "USD",
+        "benchmark": "all-weather-USD",
+        "allocation": {"IUSQ.DE": 100},
+        "max_drawdown_rule": -25.0,
+        "max_single_asset_pct": 60.0,
+        "phase": "accumulation",
+        "fx_usd_exposure": 100.0,
+        "trace": "The world market bought and held, beside spy-USD: the index of "
+        "the owner's PER fund, valued in dollars.",
+    },
+    {
+        "id": "iusq-filtered",
+        "name": "MSCI ACWI (IUSQ.DE in USD, trend-filtered)",
+        "framework_id": "market-signal",
+        "enabled": True,
+        "currency": "USD",
+        "benchmark": "all-weather-USD",
+        "allocation": {"IUSQ.DE": 100},
+        "max_drawdown_rule": -25.0,
+        "max_single_asset_pct": 60.0,
+        "phase": "accumulation",
+        "fx_usd_exposure": 100.0,
+        "trace": "The world market under the stack's trend filter — the same rule "
+        "as spy-filtered, on the index of the owner's PER fund.",
     },
     {
         # THE THIRD BENCHMARK (owner, 2026-08-18) — a refinement of a published
@@ -2805,12 +2860,29 @@ TIME_VARYING_PORTFOLIOS: frozenset[str] = frozenset(
     {"ms-stack", "ms-trend-baseline", "aaaf-r-USD", "worker-portfolio"}
 )
 
+# THE SAME RULES FOR EVERY COMPETITOR (owner, 2026-12-13). These portfolios keep
+# their seeded allocation as a BASE book and run the stack's trend filter on it
+# (`mechanical/trend_filter.py`): measured on all six static portfolios over 33
+# years, it raised every one's Sortino (docs/SAME_RULES_TREND_FILTER.md). Their
+# NAV is built where a static one is (seed step 12, the weekly catch-up), by the
+# filter instead of by constant weights. `spy-USD` and `iusq-USD` stay raw: the
+# market, bought and held, is the yardstick the filter is measured against.
+TREND_FILTERED_PORTFOLIOS: frozenset[str] = frozenset(
+    {
+        "all-weather-USD",
+        "permanent-balanced",
+        "barbell-defensive",
+        "4s-balanced",
+        "momentum-macro-rotation",
+        "spy-filtered",
+        "iusq-filtered",
+    }
+)
+
 # THE YARDSTICKS. Ranked every week so the owner sees what the apparatus is
-# worth against them, and NEVER proposable so no cycle can hand one over as a
-# switch. Two properties, one kind, read by three places: the challenger search
-# skips them (`replay._best_challenger`, `_designed_challenger`), the NAV
-# builders order them first (`vs_benchmark` reads All Weather's series back for
-# every other portfolio), and the seed's cap invariant exempts them.
+# worth against them. Read by two places: the NAV builders order them first
+# (`vs_benchmark` reads All Weather's series back for every other portfolio),
+# and the seed's cap invariant exempts them.
 #
 # THE EXEMPTION IS THE RULE WORKING. Measuring an alternative you would refuse
 # to buy is the whole point of a benchmark: `spy-USD` is 100% one asset against
@@ -2818,21 +2890,13 @@ TIME_VARYING_PORTFOLIOS: frozenset[str] = frozenset(
 # meeting a seeded row that breaches a cap can tell a deliberate yardstick from
 # a seed bug.
 #
-# NOT-PROPOSABLE HAD TO BECOME STRUCTURAL when the second one arrived. A 100%
-# SPY book cannot pass the concentration gate anyway, so the first version of
-# this leaned on that — but All Weather's largest sleeve is 40%, well inside the
-# cap, so the same accident would have let the benchmark be proposed as a
-# challenger. The kind refuses both.
-#
-# `aaaf-r-USD` joined 2026-08-18 for a THIRD reason, distinct from the two
-# above: it is not exempted from a cap it would otherwise breach (its own
-# 10-40% bound is already tighter than the user's), it is here because its own
-# adoption test was never run. A benchmark earns the kind by being a yardstick
-# nobody has cleared to buy; this is the first row where that is temporary
-# rather than definitional — worth restating if the equal-weight control and
-# published-recipe reconstruction the owner's note calls for are ever built
-# and AAAF-R clears them.
-BENCHMARK_PORTFOLIOS: frozenset[str] = frozenset({"all-weather-USD", "spy-USD", "aaaf-r-USD"})
+# `aaaf-r-USD` joined 2026-08-18 because its own adoption test was never run: a
+# yardstick nobody has cleared to buy. The market bought and held (`spy-USD`,
+# `iusq-USD`) and the same market under the trend filter (`spy-filtered`,
+# `iusq-filtered`, owner 2026-12-13) are yardsticks for the filter itself.
+BENCHMARK_PORTFOLIOS: frozenset[str] = frozenset(
+    {"all-weather-USD", "spy-USD", "iusq-USD", "spy-filtered", "iusq-filtered", "aaaf-r-USD"}
+)
 
 
 def benchmarks_first(portfolios: list[dict[str, object]]) -> list[dict[str, object]]:

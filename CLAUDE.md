@@ -21,6 +21,11 @@ auto-execution and learning from real performance.
 > backtests and scenarios stay: FAVORS is the peer set that makes
 > `outcomes.strategy_probation_check` a measurement. The static portfolios stay
 > in the ranking as portfolios (`4s-balanced-defender` is now `4s-balanced`).
+>
+> **ADR-018 (2026-12-13) — the same trend filter for every competitor.** The
+> static portfolios run the stack's 150/300-day overlay on every sleeve
+> (`mechanical/trend_filter.py`, `seed_data.TREND_FILTERED_PORTFOLIOS`); SPY and
+> MSCI ACWI (IUSQ.DE in USD) are ranked both raw and filtered.
 
 ## Documentation map — load on demand
 

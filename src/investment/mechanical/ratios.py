@@ -327,6 +327,33 @@ async def load_price(db: InvestmentDB, ticker: str) -> pd.Series:
     return await _price_series(db, ticker)
 
 
+# The FX series that turns a price quoted in another currency into dollars, as
+# the number of dollars one unit of that currency buys. USD end to end (owner,
+# 2026-08-08): a portfolio holding a fund quoted in euros is valued in dollars.
+USD_PER_UNIT: dict[str, str] = {"EUR": "DEXUSEU"}
+
+
+async def load_price_usd(db: InvestmentDB, ticker: str) -> pd.Series:
+    """`load_price` in dollars. A ticker quoted in another currency is multiplied
+    by the latest FX rate known on each of its dates; the days before the FX
+    series starts are dropped rather than guessed.
+
+    The FX row is dated when it was published (ADR-003), a week or so after the
+    rate it carries, so a converted daily return mixes today's price with a rate
+    a few days old. Over the monthly cadence the filter decides on, that shifts
+    timing by days, not level."""
+    price = await _price_series(db, ticker)
+    rows = await db.query("SELECT currency FROM allowed_tickers WHERE ticker = :t", t=ticker)
+    currency = str(rows[0]["currency"]) if rows else "USD"
+    if currency == "USD" or price.empty:
+        return price
+    if currency not in USD_PER_UNIT:
+        raise ValueError(f"{ticker} is quoted in {currency}, which no FX series converts")
+    fx = await _price_series(db, USD_PER_UNIT[currency])
+    rate = fx.reindex(fx.index.union(price.index)).ffill().reindex(price.index)
+    return (price * rate).dropna()
+
+
 async def load_rf_daily(db: InvestmentDB) -> pd.Series:
     """Public wrapper around `_rf_daily_series`."""
     return await _rf_daily_series(db)
@@ -388,7 +415,7 @@ async def backfill_nav(
     (`seed._seed_portfolio_nav`), not here."""
     weights = _normalize_weights(allocation)
     non_cash = [t for t in weights if t != CASH_TICKER]
-    prices = {t: await _price_series(db, t) for t in non_cash}
+    prices = {t: await load_price_usd(db, t) for t in non_cash}
     rf = await _rf_daily_series(db)
     nav = synthesize_nav(weights, prices, rf, cost_bps)
     return await persist_nav(db, portfolio_id, nav, window)

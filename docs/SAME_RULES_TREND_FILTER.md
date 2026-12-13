@@ -105,3 +105,25 @@ years it raises every Sortino and roughly halves every maximum drawdown, for
   filtered static book).
 
 **Consequence:** the owner decides the scope with these figures.
+
+## Applied (owner, 2026-12-13 — ADR-018)
+
+"Do it for the six, but add another SPY without filter as the market's
+benchmark", then "add IUSQ.DE, as for SPY (filtered and raw)". In production
+(`mechanical/trend_filter.py`, `seed_data.TREND_FILTERED_PORTFOLIOS`):
+
+- `all-weather-USD`, `permanent-balanced`, `barbell-defensive`, `4s-balanced`
+  and `momentum-macro-rotation` run the filter in place;
+- SPY is ranked twice: `spy-USD` raw (the market's yardstick) and
+  `spy-filtered`;
+- MSCI ACWI, the index of the owner's PER fund, is ranked twice through
+  IUSQ.DE valued in dollars (`ratios.load_price_usd`, DEXUSEU): `iusq-USD` raw
+  and `iusq-filtered`.
+
+The production code reproduces this study's filtered Sortino for all six to
+four decimals on the live data. The ACWI pair, 2011-2026 in dollars:
+
+| | from | CAGR | Sortino | max DD |
+|---|---|---|---|---|
+| iusq-USD (raw) | 2011-10 | 9.3% | 0.71 | -33.0% |
+| iusq-filtered | 2012-12 | 9.7% | 0.88 | -15.7% |

@@ -22,7 +22,21 @@ from investment.mechanical import market_signal
 # Every ticker referenced by PORTFOLIOS.allocation or ALL_WEATHER_BENCHMARK
 # (excluding the synthetic 'cash' asset), plus the risk-free rate. IWN/VCIT are
 # the market-signal books' sleeves (ADR-007).
-_TICKERS = ("SPY", "TLT", "IEF", "GLD", "DJP", "EFA", "SHY", "VTI", "IWN", "VCIT", "^IRX")
+_TICKERS = (
+    "SPY",
+    "TLT",
+    "IEF",
+    "GLD",
+    "DJP",
+    "EFA",
+    "SHY",
+    "VTI",
+    "IWN",
+    "VCIT",
+    "IUSQ.DE",
+    "DEXUSEU",
+    "^IRX",
+)
 
 
 def _synthetic_price_series(idx: pd.DatetimeIndex, seed_no: int) -> pd.Series:

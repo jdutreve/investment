@@ -75,6 +75,7 @@ from investment.mechanical import (
     ratios,
     scenarios,
     snapshots,
+    trend_filter,
     worker_book,
 )
 
@@ -765,7 +766,9 @@ async def _seed_portfolio_nav(db: InvestmentDB) -> dict[str, Any]:
         if _vertex_id(pf) in TIME_VARYING_PORTFOLIOS:
             continue  # rotates — built below from its own change-point map
         allocation = cast("dict[str, float]", pf["allocation"])
-        result = await ratios.backfill_nav(db, _vertex_id(pf), allocation, window, cost)
+        result = await trend_filter.backfill_seeded_nav(
+            db, _vertex_id(pf), allocation, window, cost
+        )
         results[_vertex_id(pf)] = dataclasses.asdict(result)
 
     # The rotating arms LAST.

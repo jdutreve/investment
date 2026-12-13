@@ -290,7 +290,7 @@ async def test_the_seeded_benchmarks_are_ranked_and_hold_no_strategy(tmp_path: P
             "(" + ", ".join(f"'{pid}'" for pid in sorted(BENCHMARK_PORTFOLIOS)) + ")"
         )
         assert len(rows) == len(BENCHMARK_PORTFOLIOS)
-        passive = {"all-weather-USD", "spy-USD"}
+        passive = {"all-weather-USD", "spy-USD", "iusq-USD"}
         for row in rows:
             assert row["enabled"], row["id"]  # ranked every week
             assert row["strategies"] == 0, row["id"]

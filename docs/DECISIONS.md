@@ -1531,3 +1531,43 @@ statements rename the book across `portfolio`, `holds`, `designed_for`,
 `portfolio_nav`, `portfolio_weekly_snapshot` and `proposal` under
 `defer_foreign_keys`, and prune the dead thresholds) and `DROPPED_TABLES`, run
 at the agent's start.
+
+## ADR-018 — The same trend filter for every competitor
+
+**Status:** accepted 2026-12-13 (owner decision).
+
+**Context.** The stack and its control arm read every sleeve against its 150-
+and 300-day averages and move what is below them to IEF or cash; the static
+portfolios they are ranked against held their weights whatever the market did.
+The owner: "my intuition is to have the same rules, for a fairer competition".
+Measured first (docs/SAME_RULES_TREND_FILTER.md, protocol committed before the
+figures): over 1993-2026 the filter raises the Sortino of all six static
+portfolios and roughly halves their maximum drawdown.
+
+**Decision.** "Do it for the six, but add another SPY without filter as the
+market's benchmark"; "add IUSQ.DE, as for SPY (filtered and raw)".
+- Five static portfolios run the filter in place: `all-weather-USD`,
+  `permanent-balanced`, `barbell-defensive`, `4s-balanced`,
+  `momentum-macro-rotation`. Their seeded allocation is the BASE book the
+  filter reads each month.
+- SPY is ranked raw (`spy-USD`) and filtered (`spy-filtered`); MSCI ACWI the
+  same way through IUSQ.DE (`iusq-USD`, `iusq-filtered`). All four are
+  yardsticks (`BENCHMARK_PORTFOLIOS`).
+- The rule is the stack's overlay with the redirectable set widened to every
+  non-cash sleeve (`mechanical/trend_filter.py`), priced on the shared engine
+  (`book_nav`): monthly decision, next-session fill, ADR-010's 23 bps.
+- IUSQ.DE is quoted in euros; its portfolios are valued in dollars through
+  DEXUSEU (`ratios.load_price_usd`), USD end to end. The digest's reading of
+  the owner's fund against its trend lines stays in euros, the price the owner
+  holds.
+
+**Consequences.**
+- A filtered NAV starts once the 300-day average of every sleeve is warm,
+  about a year after the raw one would (1993-01 for the five; 2012-12 for
+  ACWI).
+- The strategies' primary portfolios now carry the filter, so FAVORS, the
+  backtests and the `benchmark_valuation` series built from them change, and
+  the invariants measured on those series are re-measured by the seed.
+- Over the last three years, the window the ranking reads, the filter cost
+  five of the six: the insurance premium of a quiet stretch. The ranking will
+  show it.

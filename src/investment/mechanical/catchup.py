@@ -85,7 +85,7 @@ from investment.db.seed_data import (
 )
 from investment.db.sqlite import InvestmentDB
 from investment.market import composites, derivatives, fetcher, regime, splice
-from investment.mechanical import backtests, ratios
+from investment.mechanical import backtests, ratios, trend_filter
 
 logger = logging.getLogger(__name__)
 
@@ -375,7 +375,7 @@ async def refresh_nav(db: InvestmentDB, window: int) -> int:
         if portfolio_id in TIME_VARYING_PORTFOLIOS:
             continue
         allocation = cast("dict[str, float]", portfolio["allocation"])
-        await ratios.backfill_nav(db, portfolio_id, allocation, window, cost)
+        await trend_filter.backfill_seeded_nav(db, portfolio_id, allocation, window, cost)
         written += 1
     return written
 
