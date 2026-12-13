@@ -132,7 +132,7 @@ async def main() -> None:
             print(pid, json.dumps(result[pid]))
         for pid in (STACK_PORTFOLIO_ID, TREND_BASELINE_PORTFOLIO_ID):
             rows = await db.query(
-                "SELECT date, nav FROM portfolio_nav WHERE portfolio_id=:p ORDER BY date", p=pid
+                "SELECT ts AS date, nav FROM portfolio_nav WHERE portfolio_id=:p ORDER BY ts", p=pid
             )
             nav = pd.Series({pd.Timestamp(r["date"]): r["nav"] for r in rows})
             result[pid] = {"stored": metrics(nav, rf)}
