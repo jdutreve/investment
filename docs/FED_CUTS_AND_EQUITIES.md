@@ -10,6 +10,10 @@ anticipates the Fed and also moves on flights to safety, debt-ceiling
 episodes and noise. It is not the Fed's decision. Its record is 46/69 against
 a null of 0.48.
 
+(Since 2026-12-13 `fed_funds_policy` is the FOMC's target, not the median
+described below: docs/FED_POLICY_RATE_TIMING.md. The figures here were measured
+on the median.)
+
 The registry had no policy-rate signal. On the owner's request it now has
 `fed_funds`, aliased to `fed_funds_policy`: the median of the last 20 daily
 DFF prints. The effective rate alone spikes at month and quarter ends, and

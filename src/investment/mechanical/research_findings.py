@@ -666,6 +666,27 @@ FINDINGS: tuple[Finding, ...] = (
         record="docs/FED_CUTS_AND_EQUITIES.md",
     ),
     Finding(
+        measured_on=date(2026, 12, 13),
+        about="indicators",
+        question=(
+            "Should the policy rate (fed_funds) be the FOMC's target instead of the median "
+            "of 20 effective-rate prints, and does it change what the history says?"
+        ),
+        answer="the target: 13 days faster",
+        evidence=(
+            "106 target changes 1991-2026: the median read each a median 13 days late "
+            "(p90 16), the target the day it is known. Records: the integrated bill-yield "
+            "claim unchanged at 46/69; the bill market falling with growth rising and no "
+            "cut 47/72 (integrated, was 42/68); after a cut 13/29, equities still below the "
+            "null 0.48; a cut with growth rising 3/11; hikes then bonds fall 1/7, was 7/22."
+        ),
+        consequence=(
+            "fed_funds now reads the FOMC's target: a decision shows the day it is known. "
+            "A cut is still no evidence for equities, and a hike no evidence against bonds."
+        ),
+        record="docs/FED_POLICY_RATE_TIMING.md",
+    ),
+    Finding(
         measured_on=date(2026, 11, 15),
         about="rule",
         question=(

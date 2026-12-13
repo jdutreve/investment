@@ -313,28 +313,36 @@ def net_liquidity(assets: pd.Series, treasury: pd.Series, reverse_repo: pd.Serie
     return (assets / 1000.0 - tga / 1000.0 - drain).dropna()
 
 
-# The effective rate's day-to-day spikes (month and quarter ends, and before
-# 2008 deviations from the target lasting days) last well under 20 prints.
-# Chosen on the series alone, against the FOMC's known calendar, before any
-# outcome was read (docs/FED_CUTS_AND_EQUITIES.md): with 20 prints a 30-day
-# fall of more than 0.20 point fires on 0 to 4 days a year without a cut.
-FED_FUNDS_MEDIAN_PRINTS = 20
+def fed_funds_policy(single: pd.Series, lower: pd.Series, upper: pd.Series) -> pd.Series:
+    """`fed_funds_policy`: the FOMC's target, the single rate (`DFEDTAR`) until
+    the range replaced it on 2008-12-16, the midpoint of the range
+    (`DFEDTARL`/`DFEDTARU`) after. It moves only when the FOMC decides.
 
-
-def fed_funds_policy(fed_funds: pd.Series) -> pd.Series:
-    """`fed_funds_policy`: the median of the last 20 DFF prints, the policy rate
-    without the effective rate's spikes. DFF prints daily, weekends included,
-    each at its knowable date, so the median uses only what was known."""
-    return fed_funds.sort_index().rolling(FED_FUNDS_MEDIAN_PRINTS).median().dropna()
+    It was the median of the last 20 DFF prints until 2026-12-13, which removed
+    the effective rate's spikes and read every decision a median 13 days late:
+    the hike of 2026-12-09 still read as no move four days later, and the
+    Worker found it (docs/FED_POLICY_RATE_TIMING.md)."""
+    midpoint: pd.Series = ((lower + upper) / 2).dropna().sort_index()
+    before = single.sort_index()
+    if midpoint.empty or before.empty:
+        return midpoint if before.empty else before
+    earlier = before[pd.DatetimeIndex(before.index) < midpoint.index[0]]
+    target: pd.Series = pd.concat([earlier, midpoint])
+    return target
 
 
 async def _materialize_fed_signals(db: InvestmentDB, default_lookback_days: int) -> dict[str, int]:
     """The Fed's expected path, its policy rate and its net liquidity
     (db/seed_data.py DERIVED_SIGNALS), from series step 9 already persisted."""
-    fed_funds = await ratios.load_price(db, "DFF")
     derived = {
-        "fed_path_2y": fed_path(await ratios.load_price(db, "DGS2"), fed_funds),
-        "fed_funds_policy": fed_funds_policy(fed_funds),
+        "fed_path_2y": fed_path(
+            await ratios.load_price(db, "DGS2"), await ratios.load_price(db, "DFF")
+        ),
+        "fed_funds_policy": fed_funds_policy(
+            await ratios.load_price(db, "DFEDTAR"),
+            await ratios.load_price(db, "DFEDTARL"),
+            await ratios.load_price(db, "DFEDTARU"),
+        ),
         "net_liquidity": net_liquidity(
             await ratios.load_price(db, "WALCL"),
             await ratios.load_price(db, "WTREGEN"),

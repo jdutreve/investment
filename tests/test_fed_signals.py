@@ -71,32 +71,39 @@ async def test_both_fed_signals_are_written_as_indicators(tmp_path: Path) -> Non
     try:
         await _row(db, "DGS2", "2026-11-06", 4.0)
         await _row(db, "DFF", "2026-11-06", 3.75)
+        await _row(db, "DFEDTARL", "2026-11-06", 3.50)
+        await _row(db, "DFEDTARU", "2026-11-06", 3.75)
         await _row(db, "WALCL", "2026-11-06", 6_700_000.0)
         await _row(db, "WTREGEN", "2026-11-06", 900_000.0)
         await _row(db, "RRPONTSYD", "2026-11-06", 10.0)
         written = await _materialize_fed_signals(db, 30)
         rows = await db.query(
             "SELECT ticker, level FROM market_data "
-            "WHERE ticker IN ('fed_path_2y', 'net_liquidity') ORDER BY ticker"
+            "WHERE ticker IN ('fed_path_2y', 'fed_funds_policy', 'net_liquidity') ORDER BY ticker"
         )
     finally:
         await db.close()
-    # One DFF print: too few for the policy rate's 20-print median.
-    assert written == {"fed_path_2y": 1, "fed_funds_policy": 0, "net_liquidity": 1}
+    assert written == {"fed_path_2y": 1, "fed_funds_policy": 1, "net_liquidity": 1}
     assert [(r["ticker"], round(r["level"], 4)) for r in rows] == [
+        ("fed_funds_policy", 3.625),
         ("fed_path_2y", 0.25),
         ("net_liquidity", 5790.0),
     ]
 
 
-def test_the_policy_rate_ignores_a_spike_and_follows_a_cut() -> None:
-    """A month-end spike of the effective rate leaves the policy rate where it
-    was; a cut moves it once more than half of the 20 prints are after it."""
-    days = pd.date_range("2026-01-01", periods=60, freq="D")
-    funds = pd.Series([4.00] * 30 + [3.75] * 30, index=days)
-    funds.iloc[10] = 4.60  # the spike
+def test_the_policy_rate_is_the_target_then_the_range_midpoint() -> None:
+    """The single target until the range replaced it, the range's midpoint after;
+    a decision moves it on the day it is known (2026-12-13: the median of 20
+    effective-rate prints read every decision a median 13 days late)."""
+    single = _series({"2008-12-14": 1.00, "2008-12-15": 1.00})
+    lower = _series({"2008-12-16": 0.00, "2026-12-10": 4.00})
+    upper = _series({"2008-12-16": 0.25, "2026-12-10": 4.25})
 
-    policy = fed_funds_policy(funds)
+    policy = fed_funds_policy(single, lower, upper)
 
-    assert policy.loc["2026-01-20":"2026-01-30"].eq(4.00).all()
-    assert policy.iloc[-1] == 3.75
+    assert policy.to_dict() == {
+        pd.Timestamp("2008-12-14"): 1.00,
+        pd.Timestamp("2008-12-15"): 1.00,
+        pd.Timestamp("2008-12-16"): 0.125,
+        pd.Timestamp("2026-12-10"): 4.125,
+    }

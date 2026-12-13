@@ -196,6 +196,28 @@ DECISIONS: tuple[SystemDecision, ...] = (
             "is already read in euros, on the MSCI ACWI line."
         ),
     ),
+    SystemDecision(
+        decided_on=date(2026, 12, 13),
+        innovation_ids=("inn-01M9Q5S9PJ1P6EAXDZFE05J0KP",),
+        outcome="applied",
+        idea="the policy rate read as the FOMC's target instead of a median of DFF",
+        reason=(
+            "measured: the 20-print median read every decision a median 13 days late, the "
+            "target reads it the day it is known; see the research finding of 2026-12-13."
+        ),
+    ),
+    SystemDecision(
+        decided_on=date(2026, 12, 13),
+        innovation_ids=("inn-01M9Q5S9Q5SXV6ATTQH22P9F74",),
+        outcome="refused",
+        idea="Yahoo FX quotes in place of FRED's DEXUSEU and DEXJPUS",
+        reason=(
+            "they are not halted: the Fed's H.10 release publishes a week of daily rates "
+            "every Monday, 3 to 13 days after the rate (measured on a year of vintages). "
+            "Their dating lag is now 9 days, which also stops a normal week between "
+            "releases from reading as a frozen feed."
+        ),
+    ),
 )
 
 

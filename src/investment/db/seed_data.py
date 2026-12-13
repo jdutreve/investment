@@ -570,6 +570,39 @@ ALLOWED_TICKERS: list[dict[str, object]] = [
         "transform": "none",
         "availability_lag_days": 5,
     },
+    # THE FOMC'S TARGET (2026-12-13), the input of `fed_funds_policy`: the single
+    # rate until 2008-12-15, the range's two bounds since. Class POLICY_RATE, not
+    # MACRO: they are read through the policy rate they make, so neither the
+    # tape nor the freshness alert lists them — DFEDTAR ended in 2008 and would
+    # read as overdue forever, and `fed_funds_policy` itself stops, and is
+    # flagged, if the range stops. Lag measured 2026-12-13 against first-release
+    # vintages, 377 observations of DFEDTARU: min -1, median 0, p95 0, max 2;
+    # 2 is the p95 plus two days. Before 1994 the FOMC did not announce its
+    # target, so DFEDTAR dates a change a day or so before anyone was sure of it.
+    {
+        "ticker": "DFEDTAR",
+        "asset_class": "POLICY_RATE",
+        "currency": "USD",
+        "source": "fred",
+        "transform": "none",
+        "availability_lag_days": 2,
+    },
+    {
+        "ticker": "DFEDTARL",
+        "asset_class": "POLICY_RATE",
+        "currency": "USD",
+        "source": "fred",
+        "transform": "none",
+        "availability_lag_days": 2,
+    },
+    {
+        "ticker": "DFEDTARU",
+        "asset_class": "POLICY_RATE",
+        "currency": "USD",
+        "source": "fred",
+        "transform": "none",
+        "availability_lag_days": 2,
+    },
     # Crude oil, WTI spot (USD per barrel, daily from 1986) — THE WORKER'S OWN
     # PROPOSAL, the first system idea applied (innovation of 2026-11-08,
     # owner: "oui ajoute le pétrole"). Its case: the Hormuz shock drives the
@@ -886,13 +919,20 @@ ALLOWED_TICKERS: list[dict[str, object]] = [
     # (JPY per USD, from 1971) reach back far enough that WALCL (2002) — not the
     # FX feed — sets the composite's floor; Yahoo's EURUSD=X/JPY=X only start
     # ~2003 and would have gated the composite two years late (skipna=False).
+    #
+    # WEEKLY, NOT DAILY, in publication: the Fed's H.10 release carries a week of
+    # daily rates every Monday. Measured 2026-12-13 against first-release
+    # vintages, 254 observations of each over a year: min 3, median 5, p95 7,
+    # max 13 days. 9 is the p95 plus two days; the 1 it replaced dated a rate up
+    # to twelve days before it was published, and made a normal week between
+    # releases read as a frozen feed.
     {
         "ticker": "DEXUSEU",
         "asset_class": "FX",
         "currency": "USD",
         "source": "fred",
         "transform": "none",
-        "availability_lag_days": 1,
+        "availability_lag_days": 9,
     },
     {
         "ticker": "DEXJPUS",
@@ -900,7 +940,7 @@ ALLOWED_TICKERS: list[dict[str, object]] = [
         "currency": "USD",
         "source": "fred",
         "transform": "none",
-        "availability_lag_days": 1,
+        "availability_lag_days": 9,
     },
     # THE DEBT LEG (2026-09-20) — see market/debt.py for why these exist and
     # why GDP alone takes the ALFRED first-release path.
@@ -1050,8 +1090,10 @@ BENCHMARK_CLASSES: dict[str, list[str]] = {
 #   GLOBAL_LIQUIDITY  — `100 + 10 x mean(z)` over a trailing 5y window
 #                       (market/liquidity.py), a z-score index whose zero point
 #                       is arbitrary, so a percentage OF it means nothing.
+#   POLICY_RATE       — the FOMC's target, percentage points like MACRO; its own
+#                       class only so the tape and the alert leave it out.
 NON_PRICE_ASSET_CLASSES: frozenset[str] = frozenset(
-    {"MACRO", "RISK_FREE", "VOLATILITY", "GLOBAL_LIQUIDITY"}
+    {"MACRO", "RISK_FREE", "VOLATILITY", "GLOBAL_LIQUIDITY", "POLICY_RATE"}
 )
 
 # The classes NO allocation may hold: the non-price ones and FX. The
@@ -1184,9 +1226,11 @@ DERIVED_SIGNALS: dict[str, str] = {
     "fed_path_2y": "DGS2 - DFF  # 2-year yield minus the effective fed funds rate",
     # THE POLICY RATE (2026-11-14): DFF is the EFFECTIVE rate, whose daily
     # spikes made a 30-day fall of 0.10 point fire on 89 days of 1997, a year
-    # without a cut. The median of its last 20 prints follows the FOMC's
-    # decisions; `fed_funds.speed < -0.20` reads "the Fed cut within the month".
-    "fed_funds_policy": "median of the last 20 DFF prints  # policy rate, spikes removed",
+    # without a cut. Since 2026-12-13 the FOMC's own target, which has no spikes
+    # and moves the day a decision is known (it was the median of the last 20
+    # DFF prints, 13 days late: docs/FED_POLICY_RATE_TIMING.md);
+    # `fed_funds.speed < -0.20` reads "the Fed cut within the month".
+    "fed_funds_policy": "DFEDTAR, then midpoint of DFEDTARL/DFEDTARU  # the FOMC target",
     # THE FED'S NET LIQUIDITY (2026-11-13), billions USD: the balance sheet less
     # the two accounts that hold its reserves away from the banks. Read on the
     # H.4.1 Wednesdays WALCL is dated by. A day without a reverse repo

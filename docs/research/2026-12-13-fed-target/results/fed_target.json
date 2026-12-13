@@ -1,0 +1,116 @@
+{
+  "m1": {
+    "current": {
+      "changes": 106,
+      "matched": 105,
+      "median": 13.0,
+      "p90": 16.0,
+      "max": 343
+    },
+    "target": {
+      "changes": 106,
+      "matched": 106,
+      "median": 0.0,
+      "p90": 0.0,
+      "max": 0
+    }
+  },
+  "m2": {
+    "H0": {
+      "current": {
+        "decided": 69,
+        "confirmed": 46,
+        "rate": 0.667,
+        "null": 0.483,
+        "status": "integrated",
+        "stored": null
+      },
+      "target": {
+        "decided": 69,
+        "confirmed": 46,
+        "rate": 0.667,
+        "null": 0.483,
+        "status": "integrated",
+        "stored": null
+      }
+    },
+    "H1": {
+      "current": {
+        "decided": 13,
+        "confirmed": 7,
+        "rate": 0.538,
+        "null": 0.483,
+        "status": "proposed",
+        "stored": null
+      },
+      "target": {
+        "decided": 11,
+        "confirmed": 3,
+        "rate": 0.273,
+        "null": 0.483,
+        "status": "proposed",
+        "stored": null
+      }
+    },
+    "H2": {
+      "current": {
+        "decided": 68,
+        "confirmed": 42,
+        "rate": 0.618,
+        "null": 0.483,
+        "status": "proposed",
+        "stored": null
+      },
+      "target": {
+        "decided": 72,
+        "confirmed": 47,
+        "rate": 0.653,
+        "null": 0.483,
+        "status": "integrated",
+        "stored": null
+      }
+    },
+    "H3": {
+      "current": {
+        "decided": 23,
+        "confirmed": 9,
+        "rate": 0.391,
+        "null": 0.483,
+        "status": "proposed",
+        "stored": null
+      },
+      "target": {
+        "decided": 29,
+        "confirmed": 13,
+        "rate": 0.448,
+        "null": 0.483,
+        "status": "proposed",
+        "stored": null
+      }
+    },
+    "01M9Q480W5XM4C70NAW9TYJY44": {
+      "current": {
+        "decided": 22,
+        "confirmed": 7,
+        "neutral": 32,
+        "rate": 0.318,
+        "status": "proposed",
+        "stored": [
+          7,
+          22
+        ]
+      },
+      "target": {
+        "decided": 7,
+        "confirmed": 1,
+        "neutral": 15,
+        "rate": 0.143,
+        "status": "proposed",
+        "stored": [
+          7,
+          22
+        ]
+      }
+    }
+  }
+}
