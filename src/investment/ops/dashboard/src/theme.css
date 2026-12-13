@@ -609,6 +609,20 @@ a {
 .table-scroll {
   overflow-x: auto;
 }
+/* The ranking's header stays in view (owner, 2026-12-13). A sticky cell sticks
+ * to its nearest SCROLLING ancestor, and `overflow-x: auto` above makes this
+ * box one — so the box scrolls vertically too, bounded by the viewport, and
+ * the header sticks to its top. */
+.table-scroll.sticky-head {
+  overflow: auto;
+  max-height: calc(100vh - 150px);
+}
+.table-scroll.sticky-head thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-raised);
+}
 .swatch.dot {
   width: 11px;
   height: 11px;

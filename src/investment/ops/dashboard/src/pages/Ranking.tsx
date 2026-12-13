@@ -227,7 +227,7 @@ export function Ranking() {
       ) : (
         <div className="card">
           <div className="table-wrap">
-            <div className="table-scroll">
+            <div className="table-scroll sticky-head">
             <table className="data-table">
               <thead>
                 <tr>
