@@ -249,6 +249,13 @@ def quadrant(growth_dir: str, inflation_dir: str) -> str:
     return _QUADRANTS.get((growth_dir, inflation_dir), "uncertain")
 
 
+# The axes in words, one vocabulary on every front (digest, summary, dashboard).
+AXIS_WORDS = {
+    "growth": {"rising": "speeding up", "falling": "slowing", "flat": "steady"},
+    "inflation": {"rising": "rising", "falling": "easing", "flat": "steady"},
+}
+
+
 def describe_directions(regime_type_id: str) -> str | None:
     """The two axis directions a quadrant type stands for, in words —
     'growth rising, inflation falling'. None for a type that is no quadrant."""
@@ -716,11 +723,11 @@ async def latest_axes(db: InvestmentDB) -> tuple[str, str] | None:
     band; on its own the word says nothing about WHICH axis, or where the other
     one points (owner, 2026-12-19, reading a newsletter whose regime dial is
     never uncertain). None before any print."""
-    thresholds = await _load_thresholds(db)
     growth = await _history(db, GROWTH_TICKER)
     inflation = await _history(db, INFLATION_TICKER)
     if not growth.ts or not inflation.ts:
         return None
+    thresholds = await _load_thresholds(db)
     ts = max(growth.ts[-1], inflation.ts[-1])
     g = growth.asof_smoothed(ts, thresholds.smoothing_months)
     i = inflation.asof_smoothed(ts, thresholds.smoothing_months)

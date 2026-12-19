@@ -27,6 +27,7 @@ from investment.market.liquidity import (
 )
 from investment.market.macro_board import asset_moves
 from investment.market.regime import (
+    AXIS_WORDS,
     describe_directions,
     latest_axes,
     leaning_record,
@@ -125,12 +126,6 @@ def usual_rate(confirmed: Any, observed: Any) -> float | None:
     return confirmed / observed
 
 
-AXIS_WORDS = {
-    "growth": {"rising": "speeding up", "falling": "slowing", "flat": "steady"},
-    "inflation": {"rising": "rising", "falling": "easing", "flat": "steady"},
-}
-
-
 def axes_name(growth: str, inflation: str) -> str | None:
     """The regime named by its two axes when the detector names no quadrant
     (owner, 2026-12-19: "growth steady, inflation rising" says more than
@@ -141,12 +136,11 @@ def axes_name(growth: str, inflation: str) -> str | None:
 
 
 def regime_title(regime: dict[str, Any]) -> str:
-    """The regime's headline on every front. An Uncertain regime is named by
-    today's two axes, its date kept apart: the axes are today's, the absence of
-    a quadrant is what has lasted since then."""
-    since = regime.get("start_date")
+    """The regime's headline on every front: a quadrant by its name and start,
+    an Uncertain regime by today's two axes (owner, 2026-12-19)."""
     if regime.get("regime_type_id") == "uncertain" and regime.get("axes_name"):
         return str(regime["axes_name"])
+    since = regime.get("start_date")
     return f"{regime.get('regime_name', '?')}" + (f" since {since}" if since else "")
 
 
@@ -1072,7 +1066,13 @@ async def collect_digest_inputs(db: InvestmentDB, today: date | None = None) -> 
     evidence = await evidence_summaries(db, [str(r["id"]) for r in invariant_rows])
     invariants = [_with_evidence(dict(r), evidence.get(str(r["id"]))) for r in invariant_rows]
     market_signal = await _latest_market_signal_decision(db)
-    regime = dict(regime_rows[0]) | await _regime_leaning(db) if regime_rows else {}
+    regime = (
+        dict(regime_rows[0]) | await _regime_leaning(db) | await _economy_reading(db)
+        if regime_rows
+        else {}
+    )
+    if regime:
+        regime["leaning"] = regime_leaning(regime)
     coming_order = await _coming_order(db, today)
     trend_breadth = await _trend_breadth(db)
     record = await load_forecast_record(db)
@@ -1124,8 +1124,7 @@ def trend_breadth_lines(breadth: dict[str, Any] | None) -> list[str]:
         return []
     icon = "🌧️" if breadth["on"] else "🌤️"
     first, *rest = breadth["lines"]
-    # the text fronts have no hover: the information note closes the block
-    return [f"{icon} {first}", *(f"   {line}" for line in rest), "   (information, moves no book)"]
+    return [f"{icon} {first}", *(f"   {line}" for line in rest)]
 
 
 async def _worker_book(db: InvestmentDB) -> dict[str, Any] | None:
@@ -1234,6 +1233,32 @@ async def build_digest(db: InvestmentDB, today: date | None = None) -> str:
     return render_digest(**await collect_digest_inputs(db, today))
 
 
+async def _economy_reading(db: InvestmentDB) -> dict[str, Any]:
+    """Today's two axes (acceleration) and the economy's speed, built once so
+    every front prints the same words."""
+    axes = await latest_axes(db)
+    cpi = await db.query(
+        "SELECT level FROM market_data WHERE ticker = 'CPIAUCSL' ORDER BY ts DESC LIMIT 1"
+    )
+    growth = await db.query(
+        "SELECT level FROM market_data WHERE ticker = 'GROWTH_COMPOSITE' ORDER BY ts DESC LIMIT 1"
+    )
+    cpi_line = await db.query(
+        "SELECT value FROM system_thresholds WHERE key = 'regime_cpi_stagflation'"
+    )
+    return {
+        "latest_growth": axes[0] if axes else None,
+        "latest_inflation": axes[1] if axes else None,
+        "latest_inflation_level": cpi[0]["level"] if cpi else None,
+        "axes_name": axes_name(*axes) if axes else None,
+        "speed": speed_sentence(
+            growth[0]["level"] if growth else None,
+            cpi[0]["level"] if cpi else None,
+            float(cpi_line[0]["value"]) if cpi_line else None,
+        ),
+    }
+
+
 async def _regime_leaning(db: InvestmentDB) -> dict[str, Any]:
     """The detector's latest candidate and its count toward confirmation
     (`regime.step` hysteresis), with what it would take. Empty before the
@@ -1251,28 +1276,7 @@ async def _regime_leaning(db: InvestmentDB) -> dict[str, Any]:
     candidate = str(rows[0]["candidate_type"])
     prints = int(rows[0]["consecutive_prints"])
     record = leaning_record((await replay_persisted_inputs(db)).leanings, candidate, prints)
-    axes = await latest_axes(db)
-    cpi = await db.query(
-        "SELECT level FROM market_data WHERE ticker = 'CPIAUCSL' ORDER BY ts DESC LIMIT 1"
-    )
-    growth = await db.query(
-        "SELECT level FROM market_data WHERE ticker = 'GROWTH_COMPOSITE' ORDER BY ts DESC LIMIT 1"
-    )
-    cpi_line = await db.query(
-        "SELECT value FROM system_thresholds WHERE key = 'regime_cpi_stagflation'"
-    )
     return {
-        "speed": speed_sentence(
-            growth[0]["level"] if growth else None,
-            cpi[0]["level"] if cpi else None,
-            float(cpi_line[0]["value"]) if cpi_line else None,
-        ),
-        "latest_growth": axes[0] if axes else None,
-        "latest_inflation": axes[1] if axes else None,
-        "latest_inflation_level": cpi[0]["level"] if cpi else None,
-        # The sentence itself, so the text, the mail and the dashboard print
-        # one wording rather than three copies of it.
-        "axes_name": axes_name(*axes) if axes else None,
         "leaning_type_id": candidate,
         "leaning_name": rows[0]["name"],
         "leaning_directions": describe_directions(candidate),

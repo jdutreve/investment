@@ -8,8 +8,8 @@ eight broad markets at once, each weighing an eighth. The gauge is the share
 that would be moved. At half or more it is ON.
 
 INFORMATION, NEVER AN ORDER (owner, 2026-12-19). Measured, an ON gauge was
-followed by a rougher quarter (a 10% fall of SPY within 63 sessions about twice
-as often as usual) but NOT by more bear markets: it reads turbulence under way.
+followed by a rougher quarter (more 10% falls of SPY within 63 sessions than
+usual) but NOT by more bear markets: it reads turbulence under way.
 It changes no book, and the rates it prints are counted from the database each
 time, so they follow the history rather than a figure frozen here.
 """
@@ -23,9 +23,9 @@ from investment.db.sqlite import InvestmentDB
 from investment.mechanical.market_signal import MA_WINDOWS, trend_read
 
 MARKETS: dict[str, str] = {
-    "SPY": "US equities",
-    "IWN": "US small value",
-    "EFA": "equities outside the US",
+    "SPY": "US stocks",
+    "IWN": "US small-value stocks",
+    "EFA": "stocks outside the US",
     "VCIT": "corporate bonds",
     "GLD": "gold",
     "DJP": "commodities",
@@ -34,7 +34,6 @@ MARKETS: dict[str, str] = {
 }
 ALERT_SHARE = 0.5  # pre-registered in the study, not tuned
 FALL, FALL_SESSIONS = 0.10, 63
-BEAR, BEAR_SESSIONS = 0.20, 252
 
 
 @dataclasses.dataclass(frozen=True)
@@ -46,8 +45,6 @@ class TrendBreadth:
     on_since: str | None  # first session of the current ON run
     fall_on: float  # P(10% fall within 63 sessions | ON), weekly samples
     fall_usual: float  # the same over every week
-    bear_on: float  # P(20% fall within 252 sessions | ON)
-    bear_usual: float
     weeks_on: int
 
 
@@ -86,7 +83,6 @@ def measure(prices: Mapping[str, pd.Series]) -> TrendBreadth | None:
         return float(df.y[flagged].mean()), float(df.y.mean()), int(flagged.sum())
 
     fall_on, fall_usual, weeks_on = rates(fall_within(FALL, FALL_SESSIONS))
-    bear_on, bear_usual, _ = rates(fall_within(BEAR, BEAR_SESSIONS))
     today = breadth.index[-1]
     since = None
     if on.iloc[-1]:
@@ -100,8 +96,6 @@ def measure(prices: Mapping[str, pd.Series]) -> TrendBreadth | None:
         on_since=since,
         fall_on=fall_on,
         fall_usual=fall_usual,
-        bear_on=bear_on,
-        bear_usual=bear_usual,
         weeks_on=weeks_on,
     )
 
@@ -130,9 +124,8 @@ def sentences(b: TrendBreadth) -> list[str]:
     ]
     if b.on and b.fall_usual > 0:
         lines.append(
-            f"Weeks like this, in the past: a {FALL:.0%} fall of the S&P 500 within 3 months "
-            f"{b.fall_on:.0%} of the time, against {b.fall_usual:.0%} usually "
-            f"({b.fall_on / b.fall_usual:.1f}x)."
+            f"Past weeks like this: S&P 500 down {FALL:.0%} within 3 months {b.fall_on:.0%} "
+            f"vs {b.fall_usual:.0%} usually ({b.fall_on / b.fall_usual:.1f}x)."
         )
     return lines
 

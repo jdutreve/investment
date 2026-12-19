@@ -818,38 +818,6 @@ function MoveCell({ line }: { line: MacroLine }) {
   );
 }
 
-/** Where the detector is heading when it is not where it stands — the same
- * sentence as `digest.regime_leaning`, from the same fields. */
-function leaningText(regime: Row): string | null {
-  const leaning = s(regime, "leaning_type_id");
-  if (typeof leaning !== "string" || leaning === s(regime, "regime_type_id")) return null;
-  const name = String(s(regime, "leaning_name") ?? leaning);
-  const directions = s(regime, "leaning_directions");
-  const what = typeof directions === "string" ? `${name} (${directions})` : name;
-  const sentence = `Latest print leans ${what}: ${String(s(regime, "leaning_prints"))} of ${String(
-    s(regime, "confirm_prints"),
-  )} prints to confirm`;
-  const confirmed = s(regime, "leaning_confirmed");
-  const observed = s(regime, "leaning_observed");
-  if (typeof confirmed !== "number" || typeof observed !== "number" || observed === 0) {
-    return sentence;
-  }
-  const toward = s(regime, "leaning_record_scope") ? `toward ${name}` : "toward any regime";
-  const withRecord = `${sentence}. In the history, ${confirmed} of ${observed} such leanings ${toward} were confirmed (${Math.round(
-    (confirmed / observed) * 100,
-  )}%)`;
-  // against the usual rate of every past leaning (digest.regime_leaning)
-  const usualConfirmed = s(regime, "leaning_usual_confirmed");
-  const usualObserved = s(regime, "leaning_usual_observed");
-  if (typeof usualConfirmed !== "number" || typeof usualObserved !== "number" || usualConfirmed === 0) {
-    return withRecord;
-  }
-  const usual = usualConfirmed / usualObserved;
-  return `${withRecord}, ${(confirmed / observed / usual).toFixed(1)}x the usual rate (${Math.round(
-    usual * 100,
-  )}% of all ${usualObserved} leanings)`;
-}
-
 function MacroBoard({
   board,
   themes,
@@ -889,8 +857,9 @@ function MacroBoard({
           {name && s(regime, "regime_type_id") !== "uncertain" && s(regime, "start_date") ? (
             <div className="muted">since {date(s(regime, "start_date"))}</div>
           ) : null}
-          {leaningText(regime) ? (
-            <div className="muted">{leaningText(regime)}</div>
+          {/* built once, in digest.regime_leaning */}
+          {typeof s(regime, "leaning") === "string" ? (
+            <div className="muted">{String(s(regime, "leaning"))}</div>
           ) : null}
           {/* the economy read on its speed, beside its acceleration (digest.speed_sentence) */}
           {typeof s(regime, "speed") === "string" ? (

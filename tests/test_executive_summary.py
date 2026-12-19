@@ -26,14 +26,15 @@ def test_an_allocation_reads_in_words_largest_first() -> None:
 
 def test_four_lines_order_why_next_weather() -> None:
     lines = summary_lines(DECISION, COMING, REGIME, BREADTH)
-    assert len(lines) == 4
-    assert lines[0].startswith("Your order this month: hold 100% 7-10y Treasuries (IEF)")
-    assert "last month 100% cash" in lines[0]
-    assert "corporate bonds (VCIT)" in lines[1]
-    assert "still 100% 7-10y Treasuries" in lines[2]
-    assert "US stocks 1-6% and gold 12-17%" in lines[2]
-    assert "economy steady, inflation rising (3.7% a year)" in lines[3]
-    assert "1.8x as likely" in lines[3]
+    assert lines == [
+        "Order: hold 100% 7-10y Treasuries (IEF); last month 100% cash.",
+        "Why: book 50% corporate bonds (VCIT) + 50% 7-10y Treasuries (IEF); VCIT under trend, "
+        "its share waits in Treasuries or cash.",
+        "Next 2027-01-01 (provisional): still 100% 7-10y Treasuries (IEF); book 60% US stocks "
+        "(SPY) + 40% gold (GLD), bought after SPY +1-6%, GLD +12-17%.",
+        "Weather: growth steady, inflation rising (3.7%); 88% of markets in a downtrend "
+        "(10% fall risk 1.8x usual).",
+    ]
 
 
 def test_missing_inputs_drop_their_line_rather_than_guess() -> None:
