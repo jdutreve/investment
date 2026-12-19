@@ -174,6 +174,29 @@ def regime_title(regime: dict[str, Any]) -> str:
     return f"{regime.get('regime_name', '?')}" + (f" since {since}" if since else "")
 
 
+SPEED_QUADRANTS = {
+    (True, True): "Overheating",
+    (True, False): "Prosperity",
+    (False, True): "Stagflation",
+    (False, False): "Deflation",
+}
+
+
+def speed_sentence(growth_level: Any, cpi: Any, cpi_line: Any) -> str | None:
+    """The economy read on its SPEED — how fast it grows, how fast prices rise —
+    beside the detector's reading of its acceleration (owner, 2026-12-19).
+    Description only: allocating on it was measured to trail the stack
+    (research_findings, "a quadrant read on the economy's speed")."""
+    if not all(isinstance(x, int | float) for x in (growth_level, cpi, cpi_line)):
+        return None
+    fast, high = growth_level > 100, cpi > cpi_line
+    return (
+        f"Speed: growth {growth_level:.1f}, {'above' if fast else 'below'} its decade's norm "
+        f"(100); inflation {cpi:.1f}%, {'above' if high else 'below'} {cpi_line:g}% "
+        f"→ {SPEED_QUADRANTS[(fast, high)]} (description only, decides nothing)"
+    )
+
+
 def _regime_header(regime: dict[str, Any], liquidity: dict[str, Any]) -> list[str]:
     lines = [f"📊 Regime: {regime_title(regime)} ({regime_strength(regime)})"]
     leaning = regime_leaning(regime)
@@ -181,6 +204,8 @@ def _regime_header(regime: dict[str, Any], liquidity: dict[str, Any]) -> list[st
         lines.append(f"   {leaning}")
     if regime.get("axes"):
         lines.append(f"   {regime['axes']}")
+    if regime.get("speed"):
+        lines.append(f"   {regime['speed']}")
     if liquidity:
         # Through `_num` like every other indicator in this file: these are raw
         # REALs off `market_data`, and unformatted they print the full float
@@ -1257,7 +1282,18 @@ async def _regime_leaning(db: InvestmentDB) -> dict[str, Any]:
     cpi = await db.query(
         "SELECT level FROM market_data WHERE ticker = 'CPIAUCSL' ORDER BY ts DESC LIMIT 1"
     )
+    growth = await db.query(
+        "SELECT level FROM market_data WHERE ticker = 'GROWTH_COMPOSITE' ORDER BY ts DESC LIMIT 1"
+    )
+    cpi_line = await db.query(
+        "SELECT value FROM system_thresholds WHERE key = 'regime_cpi_stagflation'"
+    )
     return {
+        "speed": speed_sentence(
+            growth[0]["level"] if growth else None,
+            cpi[0]["level"] if cpi else None,
+            float(cpi_line[0]["value"]) if cpi_line else None,
+        ),
         "latest_growth": axes[0] if axes else None,
         "latest_inflation": axes[1] if axes else None,
         "latest_inflation_level": cpi[0]["level"] if cpi else None,

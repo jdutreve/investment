@@ -911,6 +911,10 @@ function MacroBoard({
           {typeof s(regime, "axes") === "string" ? (
             <div className="muted">{String(s(regime, "axes"))}</div>
           ) : null}
+          {/* the economy read on its speed, beside its acceleration (digest.speed_sentence) */}
+          {typeof s(regime, "speed") === "string" ? (
+            <div className="muted">{String(s(regime, "speed"))}</div>
+          ) : null}
         </div>
         {typeof state === "string" ? (
           <div>
