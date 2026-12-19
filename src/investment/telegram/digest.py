@@ -111,10 +111,24 @@ def regime_leaning(regime: dict[str, Any]) -> str | None:
     if not isinstance(confirmed, int) or not isinstance(observed, int) or observed == 0:
         return sentence
     toward = f"toward {name}" if regime.get("leaning_record_scope") else "toward any regime"
-    return (
+    sentence = (
         f"{sentence}. In the history, {confirmed} of {observed} such leanings {toward} "
         f"were confirmed ({confirmed / observed:.0%})"
     )
+    usual = usual_rate(regime.get("leaning_usual_confirmed"), regime.get("leaning_usual_observed"))
+    if usual is None or usual == 0:
+        return sentence
+    return (
+        f"{sentence}, {confirmed / observed / usual:.1f}x the usual rate "
+        f"({usual:.0%} of all {regime['leaning_usual_observed']} leanings)"
+    )
+
+
+def usual_rate(confirmed: Any, observed: Any) -> float | None:
+    """The base rate a record is read against, or None when there is none."""
+    if not isinstance(confirmed, int) or not isinstance(observed, int) or observed == 0:
+        return None
+    return confirmed / observed
 
 
 def axes_sentence(growth: str, inflation: str) -> str | None:
@@ -1186,6 +1200,8 @@ async def _regime_leaning(db: InvestmentDB) -> dict[str, Any]:
         "leaning_confirmed": record.confirmed if record else None,
         "leaning_observed": record.observed if record else None,
         "leaning_record_scope": record.scope if record else None,
+        "leaning_usual_confirmed": record.usual_confirmed if record else None,
+        "leaning_usual_observed": record.usual_observed if record else None,
     }
 
 

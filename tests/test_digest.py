@@ -98,6 +98,10 @@ def test_the_regime_says_where_the_detector_is_heading() -> None:
         "1 of 3 prints to confirm. In the history, 16 of 31 such leanings toward Goldilocks "
         "were confirmed (52%)"
     ) in _digest(regime=with_record)
+    with_usual = with_record | {"leaning_usual_confirmed": 37, "leaning_usual_observed": 100}
+    assert ("were confirmed (52%), 1.4x the usual rate (37% of all 100 leanings)") in _digest(
+        regime=with_usual
+    )
     holding = regime | {"leaning_type_id": "uncertain"}
     assert "Latest print leans" not in _digest(regime=holding)
 

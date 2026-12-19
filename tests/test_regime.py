@@ -704,11 +704,13 @@ def test_a_leaning_record_reads_its_own_regime_or_every_regime_when_too_thin() -
     leanings = [regime.Leaning(goldilocks, 1, i < 6) for i in range(10)] + [
         regime.Leaning("uncertain", 1, False) for _ in range(5)
     ]
-    assert regime.leaning_record(leanings, goldilocks, 1) == regime.LeaningRecord(6, 10, goldilocks)
+    assert regime.leaning_record(leanings, goldilocks, 1) == regime.LeaningRecord(
+        6, 10, goldilocks, 6, 15
+    )
     # three toward stagflation are too few: read over every leaning at 1 print
     thin = [*leanings, *(regime.Leaning("falling-growth-rising-inflation", 1, True),) * 3]
     assert regime.leaning_record(thin, "falling-growth-rising-inflation", 1) == (
-        regime.LeaningRecord(9, 18, None)
+        regime.LeaningRecord(9, 18, None, 9, 18)
     )
     assert regime.leaning_record(leanings, goldilocks, 2) is None
 

@@ -842,9 +842,19 @@ function leaningText(regime: Row): string | null {
     return sentence;
   }
   const toward = s(regime, "leaning_record_scope") ? `toward ${name}` : "toward any regime";
-  return `${sentence}. In the history, ${confirmed} of ${observed} such leanings ${toward} were confirmed (${Math.round(
+  const withRecord = `${sentence}. In the history, ${confirmed} of ${observed} such leanings ${toward} were confirmed (${Math.round(
     (confirmed / observed) * 100,
   )}%)`;
+  // against the usual rate of every past leaning (digest.regime_leaning)
+  const usualConfirmed = s(regime, "leaning_usual_confirmed");
+  const usualObserved = s(regime, "leaning_usual_observed");
+  if (typeof usualConfirmed !== "number" || typeof usualObserved !== "number" || usualConfirmed === 0) {
+    return withRecord;
+  }
+  const usual = usualConfirmed / usualObserved;
+  return `${withRecord}, ${(confirmed / observed / usual).toFixed(1)}x the usual rate (${Math.round(
+    usual * 100,
+  )}% of all ${usualObserved} leanings)`;
 }
 
 function MacroBoard({

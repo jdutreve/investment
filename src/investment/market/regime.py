@@ -664,11 +664,17 @@ MIN_LEANINGS = 10
 @dataclass(frozen=True)
 class LeaningRecord:
     """How often past leanings like the current one were confirmed. `scope`
-    is the candidate's id, or None when it was read over every candidate."""
+    is the candidate's id, or None when it was read over every candidate.
+
+    `usual_*` is the record of EVERY past leaning, whatever its candidate and
+    count: the usual rate the owner reads this one against, "N x the usual"
+    (owner, 2026-12-19 — a rate means little without the rate it departs from)."""
 
     confirmed: int
     observed: int
     scope: str | None
+    usual_confirmed: int
+    usual_observed: int
 
 
 def leaning_record(
@@ -682,7 +688,13 @@ def leaning_record(
     pool, scope = (toward, candidate_type) if len(toward) >= MIN_LEANINGS else (same, None)
     if not pool:
         return None
-    return LeaningRecord(sum(lean.confirmed for lean in pool), len(pool), scope)
+    return LeaningRecord(
+        sum(lean.confirmed for lean in pool),
+        len(pool),
+        scope,
+        sum(lean.confirmed for lean in leanings),
+        len(leanings),
+    )
 
 
 async def replay_persisted_inputs(db: InvestmentDB) -> ReplayedHistory:
