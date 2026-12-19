@@ -889,6 +889,51 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="docs/V1_STRATEGY.md",
     ),
+    Finding(
+        measured_on=date(2026, 12, 19),
+        about="indicators",
+        question=(
+            "Does the regime detector's label today forecast the label 3, 6 or 12 months on "
+            "— could the digest publish a 'chance of still being in this season in a year'?"
+        ),
+        answer="3 months yes; 12 months no",
+        evidence=(
+            "Point-in-time labels 1992-2026, conditional against plain frequencies, log loss "
+            "on the other half, both ways: 3 months better (1.331 vs 1.472; 1.485 vs 1.604), "
+            "6 months barely (1.453 vs 1.462; 1.553 vs 1.602), 12 months WORSE (1.582 vs "
+            "1.462; 1.884 vs 1.626). A quadrant is still in force 12 months on in 8-13% of "
+            "months, uncertain in 46%."
+        ),
+        consequence=(
+            "The label speaks to the next quarter, not the next year: a one-year transition "
+            "probability read off it is worse than the plain frequency of each season. Do "
+            "not forecast the season a year ahead from today's label, and do not propose "
+            "regime transition probabilities beyond six months."
+        ),
+        record="docs/research/2026-12-19-regime-seasons/README.md",
+    ),
+    Finding(
+        measured_on=date(2026, 12, 19),
+        about="indicators",
+        question=(
+            "Within a regime, does the asset that won in that regime before (SPY, IEF, GLD or "
+            "cash) win again — or, since the rankings change between eras, lose, so that "
+            "betting on the inversion pays?"
+        ),
+        answer="neither — equal weight beats both",
+        evidence=(
+            "Walk-forward 2001-2026, 23 bps per order: past winner 8.11% a year, Sortino "
+            "0.697, maxDD -45.9%; past loser 5.09%, 0.483, -37.4%; 25% each 6.64%, 1.252, "
+            "-13.2%. Loser minus equal Sortino -0.77 [90%: -1.46, -0.10], negative on "
+            "2001-2013 and 2014-2026; winner minus equal -0.56 [-1.12, -0.03]."
+        ),
+        consequence=(
+            "The detector's label says nothing usable about WHICH asset wins next, in either "
+            "direction: an unstable ranking is not an inverted one. Do not propose holding a "
+            "regime's past winner, or its past loser, as a tilt or a strategy."
+        ),
+        record="docs/research/2026-12-19-regime-seasons/README.md",
+    ),
 )
 
 _HEADINGS = {

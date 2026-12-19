@@ -740,3 +740,30 @@ async def test_a_database_with_no_print_replays_to_an_empty_history(tmp_path: Pa
         assert await regime.history_divergence(db) is None
     finally:
         await db.close()
+
+
+def test_uncertain_is_said_in_its_two_axes_and_a_quadrant_needs_no_sentence() -> None:
+    """The owner reads which axis is flat and where the other points; a print
+    that names a quadrant already says both directions in its name."""
+    from investment.telegram.digest import axes_sentence
+
+    sentence = axes_sentence("flat", "rising")
+    assert sentence is not None
+    assert "growth flat, inflation rising" in sentence
+    assert axes_sentence("rising", "rising") is None
+
+
+async def test_the_latest_axes_are_classified_as_the_detector_classifies_them(
+    tmp_path: Path,
+) -> None:
+    db = InvestmentDB(_settings_db(tmp_path))
+    try:
+        await _seed_minimal(db)
+        assert await regime.latest_axes(db) is None
+        await _seed_35y_oscillating(db)
+        axes = await regime.latest_axes(db)
+        assert axes is not None
+        replayed = await regime.replay_persisted_inputs(db)
+        assert regime.quadrant(*axes) == replayed.state.candidate_type
+    finally:
+        await db.close()

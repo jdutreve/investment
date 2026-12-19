@@ -696,6 +696,28 @@ async def replay_persisted_inputs(db: InvestmentDB) -> ReplayedHistory:
     )
 
 
+async def latest_axes(db: InvestmentDB) -> tuple[str, str] | None:
+    """The growth and inflation directions on the latest print, classified as
+    `evaluate_print` classifies them (smoothed speed, the same thresholds).
+
+    WHY: "Uncertain" names no quadrant because one axis moves inside its noise
+    band; on its own the word says nothing about WHICH axis, or where the other
+    one points (owner, 2026-12-19, reading a newsletter whose regime dial is
+    never uncertain). None before any print."""
+    thresholds = await _load_thresholds(db)
+    growth = await _history(db, GROWTH_TICKER)
+    inflation = await _history(db, INFLATION_TICKER)
+    if not growth.ts or not inflation.ts:
+        return None
+    ts = max(growth.ts[-1], inflation.ts[-1])
+    g = growth.asof_smoothed(ts, thresholds.smoothing_months)
+    i = inflation.asof_smoothed(ts, thresholds.smoothing_months)
+    return (
+        classify_growth(g.speed, thresholds.growth_noise),
+        classify_inflation(i.level, i.speed, i.acceleration, thresholds),
+    )
+
+
 async def history_divergence(db: InvestmentDB) -> str | None:
     """None when the persisted history and detector state are what a replay on
     today's data writes; else what differs, in one line."""

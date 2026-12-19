@@ -26,7 +26,13 @@ from investment.market.liquidity import (
     liquidity_state,
 )
 from investment.market.macro_board import asset_moves
-from investment.market.regime import describe_directions, leaning_record, replay_persisted_inputs
+from investment.market.regime import (
+    describe_directions,
+    latest_axes,
+    leaning_record,
+    quadrant,
+    replay_persisted_inputs,
+)
 from investment.market_signal_cycle import HISTORY_START
 from investment.mechanical import ratios
 from investment.mechanical.alerts import Alert, collect_alerts
@@ -111,12 +117,27 @@ def regime_leaning(regime: dict[str, Any]) -> str | None:
     )
 
 
+def axes_sentence(growth: str, inflation: str) -> str | None:
+    """What "Uncertain" stands for on the latest print, in words: which axis
+    is flat and where the other points. None when the print names a quadrant —
+    the regime's name, or the leaning line, already says both directions."""
+    if quadrant(growth, inflation) != "uncertain":
+        return None
+    return (
+        f"Latest print: growth {growth}, inflation {inflation}. Uncertain means at "
+        "least one axis is flat — it moves less than its noise threshold — so no "
+        "quadrant is named"
+    )
+
+
 def _regime_header(regime: dict[str, Any], liquidity: dict[str, Any]) -> list[str]:
     since = f" since {regime['start_date']}" if regime.get("start_date") else ""
     lines = [f"📊 Regime: {regime.get('regime_name', '?')}{since} ({regime_strength(regime)})"]
     leaning = regime_leaning(regime)
     if leaning:
         lines.append(f"   {leaning}")
+    if regime.get("axes"):
+        lines.append(f"   {regime['axes']}")
     if liquidity:
         # Through `_num` like every other indicator in this file: these are raw
         # REALs off `market_data`, and unformatted they print the full float
@@ -1152,7 +1173,11 @@ async def _regime_leaning(db: InvestmentDB) -> dict[str, Any]:
     candidate = str(rows[0]["candidate_type"])
     prints = int(rows[0]["consecutive_prints"])
     record = leaning_record((await replay_persisted_inputs(db)).leanings, candidate, prints)
+    axes = await latest_axes(db)
     return {
+        # The sentence itself, so the text, the mail and the dashboard print
+        # one wording rather than three copies of it.
+        "axes": axes_sentence(*axes) if axes else None,
         "leaning_type_id": candidate,
         "leaning_name": rows[0]["name"],
         "leaning_directions": describe_directions(candidate),

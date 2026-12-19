@@ -138,6 +138,10 @@ def _regime_section(regime: dict[str, Any], liquidity: dict[str, Any]) -> list[s
         lines.append(
             _drow([("Heading", "left", None, False), (_esc(leaning), "left", None, False)])
         )
+    if regime.get("axes"):
+        lines.append(
+            _drow([("Axes", "left", None, False), (_esc(str(regime["axes"])), "left", None, False)])
+        )
     if liquidity:
         # THE THIRD CHANNEL SAYS WHAT THE OTHER TWO SAY (ADR-015). These were
         # two bare rows, "level 95.84" and "speed -0.80" — the display the

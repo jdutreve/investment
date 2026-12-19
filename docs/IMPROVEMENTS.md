@@ -300,6 +300,14 @@ and the Worker shows pattern recognition over the current library.
 
 ## I-14 — Regime transition probabilities
 
+**✅ CLOSED 2026-12-19 by measurement — not built.** The trigger had long been
+met (76 episodes). Pre-registered and run once
+(docs/research/2026-12-19-regime-seasons): on point-in-time labels, today's
+label beats the plain season frequencies at 3 months, barely at 6, and is WORSE
+at 12 months on both halves. A one-year transition probability would be less
+informative than no label at all; a short-horizon one adds little to the
+leaning record the digest already prints. Recorded in `research_findings.FINDINGS`.
+
 **Why deferred:** Reactive regime detection works. Anticipating "stagflation →
 falling-growth" requires reliable transition matrices, which need years of
 data.

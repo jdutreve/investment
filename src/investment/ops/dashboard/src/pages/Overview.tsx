@@ -891,6 +891,11 @@ function MacroBoard({
           {leaningText(regime) ? (
             <div className="muted">{leaningText(regime)}</div>
           ) : null}
+          {/* what "Uncertain" stands for on the latest print — the sentence is
+              built once, in `digest.axes_sentence` */}
+          {typeof s(regime, "axes") === "string" ? (
+            <div className="muted">{String(s(regime, "axes"))}</div>
+          ) : null}
         </div>
         {typeof state === "string" ? (
           <div>

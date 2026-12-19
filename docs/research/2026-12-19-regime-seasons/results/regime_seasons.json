@@ -1,0 +1,264 @@
+{
+  "label_window": [
+    "1992-03-01",
+    "2026-11-01"
+  ],
+  "label_share": {
+    "uncertain": 0.417,
+    "rising-growth-falling-inflation": 0.165,
+    "falling-growth-falling-inflation": 0.153,
+    "falling-growth-rising-inflation": 0.149,
+    "rising-growth-rising-inflation": 0.115
+  },
+  "study_a": {
+    "3m": {
+      "scores": {
+        "fit_1991_2008_score_2009_2026": {
+          "conditional": 1.3309614012188813,
+          "unconditional": 1.4720455547606746
+        },
+        "fit_2009_2026_score_1991_2008": {
+          "conditional": 1.485476706864917,
+          "unconditional": 1.604205825930648
+        }
+      },
+      "verdict": "INFORMATIVE",
+      "persistence": {
+        "rising-growth-rising-inflation": 0.417,
+        "rising-growth-falling-inflation": 0.377,
+        "falling-growth-rising-inflation": 0.532,
+        "falling-growth-falling-inflation": 0.406,
+        "uncertain": 0.591
+      },
+      "n_pairs": 414
+    },
+    "6m": {
+      "scores": {
+        "fit_1991_2008_score_2009_2026": {
+          "conditional": 1.4532101608732573,
+          "unconditional": 1.4622261711289108
+        },
+        "fit_2009_2026_score_1991_2008": {
+          "conditional": 1.552854484151934,
+          "unconditional": 1.6020922103032946
+        }
+      },
+      "verdict": "INFORMATIVE",
+      "persistence": {
+        "rising-growth-rising-inflation": 0.208,
+        "rising-growth-falling-inflation": 0.145,
+        "falling-growth-rising-inflation": 0.306,
+        "falling-growth-falling-inflation": 0.141,
+        "uncertain": 0.452
+      },
+      "n_pairs": 411
+    },
+    "12m": {
+      "scores": {
+        "fit_1991_2008_score_2009_2026": {
+          "conditional": 1.5820402917171386,
+          "unconditional": 1.4624353901328058
+        },
+        "fit_2009_2026_score_1991_2008": {
+          "conditional": 1.884397790680941,
+          "unconditional": 1.6255478137780712
+        }
+      },
+      "verdict": "NOT INFORMATIVE",
+      "persistence": {
+        "rising-growth-rising-inflation": 0.083,
+        "rising-growth-falling-inflation": 0.13,
+        "falling-growth-rising-inflation": 0.113,
+        "falling-growth-falling-inflation": 0.094,
+        "uncertain": 0.463
+      },
+      "n_pairs": 405
+    }
+  },
+  "study_b": {
+    "stats": {
+      "2001-2026": {
+        "FOLLOW": {
+          "return": 0.0811,
+          "sortino": 0.697,
+          "maxdd": -0.4585
+        },
+        "CONTRARIAN": {
+          "return": 0.0509,
+          "sortino": 0.483,
+          "maxdd": -0.3737
+        },
+        "EQUAL": {
+          "return": 0.0664,
+          "sortino": 1.252,
+          "maxdd": -0.1315
+        }
+      },
+      "2001-2013": {
+        "FOLLOW": {
+          "return": 0.038,
+          "sortino": 0.29,
+          "maxdd": -0.4585
+        },
+        "CONTRARIAN": {
+          "return": 0.0532,
+          "sortino": 0.471,
+          "maxdd": -0.366
+        },
+        "EQUAL": {
+          "return": 0.0664,
+          "sortino": 1.243,
+          "maxdd": -0.1315
+        }
+      },
+      "2014-2026": {
+        "FOLLOW": {
+          "return": 0.1264,
+          "sortino": 1.23,
+          "maxdd": -0.2379
+        },
+        "CONTRARIAN": {
+          "return": 0.0486,
+          "sortino": 0.525,
+          "maxdd": -0.2032
+        },
+        "EQUAL": {
+          "return": 0.0665,
+          "sortino": 1.264,
+          "maxdd": -0.1049
+        }
+      }
+    },
+    "bootstrap_whole": {
+      "CONTRARIAN-EQUAL": {
+        "sortino_diff": -0.77,
+        "sortino_ci90": [
+          -1.456,
+          -0.099
+        ],
+        "return_diff": -0.0155,
+        "return_ci90": [
+          -0.0532,
+          0.0244
+        ]
+      },
+      "CONTRARIAN-FOLLOW": {
+        "sortino_diff": -0.214,
+        "sortino_ci90": [
+          -0.972,
+          0.565
+        ],
+        "return_diff": -0.0302,
+        "return_ci90": [
+          -0.0954,
+          0.037
+        ]
+      },
+      "FOLLOW-EQUAL": {
+        "sortino_diff": -0.555,
+        "sortino_ci90": [
+          -1.119,
+          -0.028
+        ],
+        "return_diff": 0.0147,
+        "return_ci90": [
+          -0.0248,
+          0.054
+        ]
+      }
+    },
+    "sortino_diff_subperiods": {
+      "CONTRARIAN-EQUAL": {
+        "2001-2013": -0.771,
+        "2014-2026": -0.739
+      },
+      "CONTRARIAN-FOLLOW": {
+        "2001-2013": 0.182,
+        "2014-2026": -0.705
+      },
+      "FOLLOW-EQUAL": {
+        "2001-2013": -0.953,
+        "2014-2026": -0.034
+      }
+    },
+    "verdict": "NEITHER",
+    "halves": {
+      "rising-growth-rising-inflation": {
+        "spearman": 0.0,
+        "first_half_order": [
+          "IEF",
+          "cash",
+          "GLD",
+          "SPY"
+        ],
+        "second_half_order": [
+          "GLD",
+          "IEF",
+          "SPY",
+          "cash"
+        ]
+      },
+      "rising-growth-falling-inflation": {
+        "spearman": 1.0,
+        "first_half_order": [
+          "SPY",
+          "GLD",
+          "IEF",
+          "cash"
+        ],
+        "second_half_order": [
+          "SPY",
+          "GLD",
+          "IEF",
+          "cash"
+        ]
+      },
+      "falling-growth-rising-inflation": {
+        "spearman": 0.2,
+        "first_half_order": [
+          "GLD",
+          "SPY",
+          "IEF",
+          "cash"
+        ],
+        "second_half_order": [
+          "GLD",
+          "cash",
+          "IEF",
+          "SPY"
+        ]
+      },
+      "falling-growth-falling-inflation": {
+        "spearman": -0.4,
+        "first_half_order": [
+          "GLD",
+          "IEF",
+          "cash",
+          "SPY"
+        ],
+        "second_half_order": [
+          "SPY",
+          "GLD",
+          "cash",
+          "IEF"
+        ]
+      },
+      "uncertain": {
+        "spearman": 0.4,
+        "first_half_order": [
+          "SPY",
+          "IEF",
+          "cash",
+          "GLD"
+        ],
+        "second_half_order": [
+          "SPY",
+          "GLD",
+          "IEF",
+          "cash"
+        ]
+      }
+    },
+    "months": 311
+  }
+}
