@@ -1,0 +1,217 @@
+{
+  "study_1_cadran": {
+    "window": [
+      "1999-01-04",
+      "2026-12-01"
+    ],
+    "label_share": {
+      "weak-printed": 0.348,
+      "strong-solid": 0.301,
+      "strong-printed": 0.244,
+      "weak-solid": 0.107
+    },
+    "same_label_12m_later": 0.701,
+    "latest_label": "strong-printed",
+    "latest_label_since": "2023-11-30",
+    "vs_ms-stack": {
+      "common_window": [
+        "1999-01-04",
+        "2026-12-01"
+      ],
+      "dial": {
+        "cagr": 0.0938,
+        "sortino": 1.032,
+        "maxdd": -0.2255
+      },
+      "ms-stack": {
+        "cagr": 0.1018,
+        "sortino": 1.154,
+        "maxdd": -0.1528
+      },
+      "sortino_diff": -0.123,
+      "ci90": [
+        -0.444,
+        0.311
+      ],
+      "halves": {
+        "first": -0.333,
+        "second": 0.099
+      },
+      "verdict": "NOT DISTINGUISHABLE"
+    },
+    "vs_ms-trend-baseline": {
+      "common_window": [
+        "1999-01-04",
+        "2026-12-01"
+      ],
+      "dial": {
+        "cagr": 0.0938,
+        "sortino": 1.032,
+        "maxdd": -0.2255
+      },
+      "ms-trend-baseline": {
+        "cagr": 0.0951,
+        "sortino": 1.055,
+        "maxdd": -0.1528
+      },
+      "sortino_diff": -0.023,
+      "ci90": [
+        -0.27,
+        0.304
+      ],
+      "halves": {
+        "first": -0.134,
+        "second": 0.085
+      },
+      "verdict": "NOT DISTINGUISHABLE"
+    },
+    "vs_SPY": {
+      "common_window": [
+        "1999-01-04",
+        "2026-12-01"
+      ],
+      "dial": {
+        "cagr": 0.0933,
+        "sortino": 1.025,
+        "maxdd": -0.2255
+      },
+      "SPY": {
+        "cagr": 0.0849,
+        "sortino": 0.585,
+        "maxdd": -0.5519
+      },
+      "sortino_diff": 0.439,
+      "ci90": [
+        0.088,
+        0.875
+      ],
+      "halves": {
+        "first": 0.75,
+        "second": 0.01
+      },
+      "verdict": "BEATS"
+    }
+  },
+  "study_2_meta": {
+    "M1_stock_bond_correlation_positive": {
+      "FOLLOW-META": {
+        "book": {
+          "return": 0.0816,
+          "sortino": 0.761,
+          "maxdd": -0.3132
+        },
+        "equal": {
+          "return": 0.0664,
+          "sortino": 1.252
+        },
+        "vs_equal": {
+          "sortino_diff": -0.491,
+          "sortino_ci90": [
+            -1.121,
+            0.029
+          ],
+          "return_diff": 0.0152,
+          "return_ci90": [
+            -0.0138,
+            0.0441
+          ]
+        },
+        "subperiods": {
+          "2001-2013": -0.594,
+          "2014-2026": -0.378
+        },
+        "usable": false
+      },
+      "FOLLOW-META-ONLY": {
+        "book": {
+          "return": 0.0842,
+          "sortino": 0.775,
+          "maxdd": -0.425
+        },
+        "equal": {
+          "return": 0.0664,
+          "sortino": 1.252
+        },
+        "vs_equal": {
+          "sortino_diff": -0.478,
+          "sortino_ci90": [
+            -1.132,
+            0.035
+          ],
+          "return_diff": 0.0178,
+          "return_ci90": [
+            -0.0196,
+            0.0553
+          ]
+        },
+        "subperiods": {
+          "2001-2013": -0.48,
+          "2014-2026": -0.464
+        },
+        "usable": false
+      },
+      "share_on": 0.141,
+      "verdict": "NOT USABLE"
+    },
+    "M2_policy_rate_below_1pct": {
+      "FOLLOW-META": {
+        "book": {
+          "return": 0.0673,
+          "sortino": 0.598,
+          "maxdd": -0.4585
+        },
+        "equal": {
+          "return": 0.0664,
+          "sortino": 1.252
+        },
+        "vs_equal": {
+          "sortino_diff": -0.654,
+          "sortino_ci90": [
+            -1.205,
+            -0.108
+          ],
+          "return_diff": 0.0008,
+          "return_ci90": [
+            -0.0358,
+            0.0382
+          ]
+        },
+        "subperiods": {
+          "2001-2013": -1.097,
+          "2014-2026": -0.135
+        },
+        "usable": false
+      },
+      "FOLLOW-META-ONLY": {
+        "book": {
+          "return": 0.0583,
+          "sortino": 0.458,
+          "maxdd": -0.4772
+        },
+        "equal": {
+          "return": 0.0664,
+          "sortino": 1.252
+        },
+        "vs_equal": {
+          "sortino_diff": -0.794,
+          "sortino_ci90": [
+            -1.304,
+            -0.294
+          ],
+          "return_diff": -0.0082,
+          "return_ci90": [
+            -0.0588,
+            0.0434
+          ]
+        },
+        "subperiods": {
+          "2001-2013": -1.242,
+          "2014-2026": -0.33
+        },
+        "usable": false
+      },
+      "share_on": 0.415,
+      "verdict": "NOT USABLE"
+    }
+  }
+}

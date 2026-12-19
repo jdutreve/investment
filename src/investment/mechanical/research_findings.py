@@ -934,6 +934,93 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="docs/research/2026-12-19-regime-seasons/README.md",
     ),
+    Finding(
+        measured_on=date(2026, 12, 19),
+        about="indicators",
+        question=(
+            "Do risk gauges foretell a fall of SPY — trend breadth (half or more of eight "
+            "sleeves redirected by the overlay rule), an oil shock (Charles Gave's two rules), "
+            "contagion (four of SPY, GLD, IEF, DJP, IYR below cash over a quarter)?"
+        ),
+        answer="trend breadth only, next quarter only",
+        evidence=(
+            "Weekly 1995-2026: trend breadth ON, a 10% fall within 63 sessions 27.4% against "
+            "14.5% usual (1.9x), ON-OFF [90%: +0.027, +0.278], both halves; not at 99%. A 20% "
+            "fall within a year: 13.8% against 15.1%. Oil shock 1.3x [-0.031, +0.139]; "
+            "contagion 1.4x [-0.038, +0.226]: neither holds."
+        ),
+        consequence=(
+            "Broad trend breaks mean a rougher next quarter, not a coming bear market: the "
+            "gauge reads turbulence under way. Oil shocks and contagion do not foretell falls "
+            "on this history. None of the three is a reason to change a book."
+        ),
+        record="docs/research/2026-12-19-risk-and-liquidity-gauges/README.md",
+    ),
+    Finding(
+        measured_on=date(2026, 12, 19),
+        about="indicators",
+        question=(
+            "Does liquidity drive risk-on — global liquidity, net liquidity, the Fed's balance "
+            "sheet, M2 growth or credit growth rising, a dollar below its 200-session average, "
+            "or a falling real yield, against SPY minus IEF over the next 60 sessions?"
+        ),
+        answer="no — none of seven, not even alongside",
+        evidence=(
+            "Weekly 1992/2003-2026, ON minus OFF: global liquidity -1.22pp, net liquidity "
+            "-0.97pp, Fed balance sheet -2.01pp [90%: -4.81, -0.02] (the wrong way), M2 +0.46pp, "
+            "credit +0.29pp, weak dollar +1.54pp [-0.09, +3.37] (closest, both halves), real "
+            "yield falling -0.64pp and a 10% fall 16.8% vs 13.4%. Over the SAME 13 weeks no "
+            "gauge's rise goes with equities beating bonds."
+        ),
+        consequence=(
+            "On this history liquidity does not foretell, nor accompany, the move from bonds "
+            "to equities; the Fed's balance sheet grows in crises, after the fall. Do not "
+            "read a liquidity rise as a risk-on signal or propose a liquidity tilt."
+        ),
+        record="docs/research/2026-12-19-risk-and-liquidity-gauges/README.md",
+    ),
+    Finding(
+        measured_on=date(2026, 12, 19),
+        about="rule",
+        question=(
+            "Would a market-priced season dial — S&P/oil and Treasuries/gold against 7-year "
+            "averages, with Charles Gave's asset map (SPY 60/GLD 40, SPY 60/IEF 40, GLD "
+            "40/cash 60, IEF 100) — do better than the stack?"
+        ),
+        answer="no — not distinguishable",
+        evidence=(
+            "1999-2026, same fill, 23 bps: dial 9.38% a year, Sortino 1.032, maxDD -22.6%; "
+            "stack 10.18%, 1.154, -15.3%; trend baseline 9.51%, 1.055. Dial minus stack "
+            "-0.123 [90%: -0.444, +0.311]. The dial keeps its label 12 months later in 70% of "
+            "months (7-year averages), against 8-13% for the detector's quadrants."
+        ),
+        consequence=(
+            "A slower, more decisive season label does not allocate better: the dial is as "
+            "good as the stack within noise, with a deeper drawdown. Do not propose replacing "
+            "the credit-spread/slope signal by a season dial."
+        ),
+        record="docs/research/2026-12-19-cadran-and-meta-regimes/README.md",
+    ),
+    Finding(
+        measured_on=date(2026, 12, 19),
+        about="indicators",
+        question=(
+            "Is the era — bonds hedging equities (3-year stock-bond correlation below 0) or "
+            "not, the policy rate below 1% or not — a meta-regime that, read live, makes a "
+            "regime's past winner among SPY, IEF, GLD and cash win again?"
+        ),
+        answer="no — equal weight still beats it",
+        evidence=(
+            "Walk-forward 2001-2026, 23 bps, against 25% each (Sortino 1.252): correlation era "
+            "0.761 with the label, 0.775 alone (-0.48 [90%: -1.13, +0.04]); zero-rate era "
+            "0.598 and 0.458 (-0.79 [-1.30, -0.29]); negative on both sub-periods."
+        ),
+        consequence=(
+            "The rankings that differ between eras do not become predictable by reading the "
+            "era live. Do not propose an era-conditioned asset ranking."
+        ),
+        record="docs/research/2026-12-19-cadran-and-meta-regimes/README.md",
+    ),
 )
 
 _HEADINGS = {
