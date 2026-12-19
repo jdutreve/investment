@@ -1021,6 +1021,28 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="docs/research/2026-12-19-cadran-and-meta-regimes/README.md",
     ),
+    Finding(
+        measured_on=date(2026, 12, 19),
+        about="rule",
+        question=(
+            "Would a quadrant read on the economy's speed (growth composite above 100, CPI "
+            "above 2.5%) instead of its acceleration — never uncertain — allocate better than "
+            "the stack, with Charles Gave's asset map?"
+        ),
+        answer="no — about 3 points a year less",
+        evidence=(
+            "1993-2026, same fill, 23 bps: speed 7.14% a year, Sortino 0.721, maxDD -18.7%; "
+            "acceleration (the detector) 6.51%, 0.728; stack 10.32%, 1.126, -15.3%. Speed "
+            "minus stack -0.404 [90%: -0.731, +0.008]; it loses to the trend baseline "
+            "[-0.645, -0.059]; speed minus acceleration -0.013, the same."
+        ),
+        consequence=(
+            "A quadrant that always answers is clearer to read, not better to allocate on: "
+            "by speed or by acceleration, the macro quadrant trails the credit-spread/slope "
+            "signal. Do not propose allocating on the quadrant, whichever way it is read."
+        ),
+        record="docs/research/2026-12-19-speed-quadrant/README.md",
+    ),
 )
 
 _HEADINGS = {

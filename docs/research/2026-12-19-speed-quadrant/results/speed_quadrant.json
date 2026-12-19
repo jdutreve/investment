@@ -1,0 +1,218 @@
+{
+  "SPEED": {
+    "months": 419,
+    "label_share": {
+      "overheating": 0.322,
+      "prosperity": 0.277,
+      "stagflation": 0.2,
+      "deflation": 0.2
+    },
+    "same_label_12m_later": 0.354,
+    "latest": "2026-11-30 overheating",
+    "vs_stack": {
+      "window": [
+        "1993-11-03",
+        "2026-12-11"
+      ],
+      "a": {
+        "cagr": 0.0714,
+        "sortino": 0.721,
+        "maxdd": -0.1869
+      },
+      "b": {
+        "cagr": 0.1032,
+        "sortino": 1.126,
+        "maxdd": -0.1528
+      },
+      "sortino_diff": -0.404,
+      "ci90": [
+        -0.731,
+        0.008
+      ],
+      "halves": {
+        "first": -0.667,
+        "second": -0.163
+      },
+      "verdict": "NOT DISTINGUISHABLE"
+    },
+    "vs_trend_baseline": {
+      "window": [
+        "1993-11-03",
+        "2026-12-11"
+      ],
+      "a": {
+        "cagr": 0.0714,
+        "sortino": 0.721,
+        "maxdd": -0.1869
+      },
+      "b": {
+        "cagr": 0.1019,
+        "sortino": 1.097,
+        "maxdd": -0.1528
+      },
+      "sortino_diff": -0.376,
+      "ci90": [
+        -0.645,
+        -0.059
+      ],
+      "halves": {
+        "first": -0.623,
+        "second": -0.148
+      },
+      "verdict": "LOSES TO"
+    }
+  },
+  "ACCELERATION": {
+    "months": 418,
+    "label_share": {
+      "uncertain": 0.419,
+      "prosperity": 0.165,
+      "deflation": 0.153,
+      "stagflation": 0.148,
+      "overheating": 0.115
+    },
+    "same_label_12m_later": 0.251,
+    "latest": "2026-11-30 uncertain",
+    "vs_stack": {
+      "window": [
+        "1993-11-03",
+        "2026-12-11"
+      ],
+      "a": {
+        "cagr": 0.0651,
+        "sortino": 0.728,
+        "maxdd": -0.1953
+      },
+      "b": {
+        "cagr": 0.1032,
+        "sortino": 1.126,
+        "maxdd": -0.1528
+      },
+      "sortino_diff": -0.398,
+      "ci90": [
+        -0.758,
+        0.015
+      ],
+      "halves": {
+        "first": -0.703,
+        "second": -0.086
+      },
+      "verdict": "NOT DISTINGUISHABLE"
+    },
+    "vs_trend_baseline": {
+      "window": [
+        "1993-11-03",
+        "2026-12-11"
+      ],
+      "a": {
+        "cagr": 0.0651,
+        "sortino": 0.728,
+        "maxdd": -0.1953
+      },
+      "b": {
+        "cagr": 0.1019,
+        "sortino": 1.097,
+        "maxdd": -0.1528
+      },
+      "sortino_diff": -0.369,
+      "ci90": [
+        -0.684,
+        -0.043
+      ],
+      "halves": {
+        "first": -0.659,
+        "second": -0.071
+      },
+      "verdict": "LOSES TO"
+    }
+  },
+  "MARKET": {
+    "months": 336,
+    "label_share": {
+      "stagflation": 0.348,
+      "prosperity": 0.301,
+      "overheating": 0.244,
+      "deflation": 0.107
+    },
+    "same_label_12m_later": 0.701,
+    "latest": "2026-11-30 overheating",
+    "vs_stack": {
+      "window": [
+        "1999-01-04",
+        "2026-12-11"
+      ],
+      "a": {
+        "cagr": 0.0931,
+        "sortino": 1.019,
+        "maxdd": -0.2255
+      },
+      "b": {
+        "cagr": 0.102,
+        "sortino": 1.157,
+        "maxdd": -0.1528
+      },
+      "sortino_diff": -0.139,
+      "ci90": [
+        -0.461,
+        0.302
+      ],
+      "halves": {
+        "first": -0.398,
+        "second": 0.027
+      },
+      "verdict": "NOT DISTINGUISHABLE"
+    },
+    "vs_trend_baseline": {
+      "window": [
+        "1999-01-04",
+        "2026-12-11"
+      ],
+      "a": {
+        "cagr": 0.0931,
+        "sortino": 1.019,
+        "maxdd": -0.2255
+      },
+      "b": {
+        "cagr": 0.0947,
+        "sortino": 1.049,
+        "maxdd": -0.1528
+      },
+      "sortino_diff": -0.031,
+      "ci90": [
+        -0.296,
+        0.277
+      ],
+      "halves": {
+        "first": -0.151,
+        "second": 0.041
+      },
+      "verdict": "NOT DISTINGUISHABLE"
+    }
+  },
+  "SPEED_vs_ACCELERATION": {
+    "window": [
+      "1992-03-02",
+      "2026-12-11"
+    ],
+    "a": {
+      "cagr": 0.0692,
+      "sortino": 0.69,
+      "maxdd": -0.1869
+    },
+    "b": {
+      "cagr": 0.0635,
+      "sortino": 0.703,
+      "maxdd": -0.2185
+    },
+    "sortino_diff": -0.013,
+    "ci90": [
+      -0.319,
+      0.335
+    ],
+    "halves": {
+      "first": 0.021,
+      "second": -0.077
+    },
+    "verdict": "NOT DISTINGUISHABLE"
+  }
+}
