@@ -39,6 +39,7 @@ from investment.telegram.digest import (
     pct,
     regime_leaning,
     regime_strength,
+    regime_title,
     signal_label,
     trend_breadth_lines,
     worker_book_lines,
@@ -115,7 +116,6 @@ def _price(value: Any) -> str:
 def _regime_section(regime: dict[str, Any], liquidity: dict[str, Any]) -> list[str]:
     if not regime:
         return []
-    since = f" since {regime['start_date']}" if regime.get("start_date") else ""
     lines = [
         "<h2>\U0001f4ca Regime</h2>",
         _table_open("60%"),
@@ -123,7 +123,7 @@ def _regime_section(regime: dict[str, Any], liquidity: dict[str, Any]) -> list[s
         _drow(
             [
                 ("Regime", "left", None, False),
-                (_esc(f"{regime.get('regime_name', '?')}{since}"), "left", None, True),
+                (_esc(regime_title(regime)), "left", None, True),
             ]
         ),
         _drow(

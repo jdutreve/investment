@@ -137,22 +137,45 @@ def usual_rate(confirmed: Any, observed: Any) -> float | None:
     return confirmed / observed
 
 
-def axes_sentence(growth: str, inflation: str) -> str | None:
-    """What "Uncertain" stands for on the latest print, in words: which axis
-    is flat and where the other points. None when the print names a quadrant —
-    the regime's name, or the leaning line, already says both directions."""
+AXIS_WORDS = {
+    "growth": {"rising": "speeding up", "falling": "slowing", "flat": "steady"},
+    "inflation": {"rising": "rising", "falling": "easing", "flat": "steady"},
+}
+
+
+def axes_name(growth: str, inflation: str) -> str | None:
+    """The regime named by its two axes when the detector names no quadrant
+    (owner, 2026-12-19: "growth steady, inflation rising" says more than
+    "Uncertain"). None when the print names a quadrant: its name says it."""
     if quadrant(growth, inflation) != "uncertain":
         return None
+    return f"Growth {AXIS_WORDS['growth'][growth]}, inflation {AXIS_WORDS['inflation'][inflation]}"
+
+
+def axes_sentence(growth: str, inflation: str) -> str | None:
+    """Why that is no quadrant, in words: a steady axis is neither speeding up
+    nor slowing (its smoothed change sits inside its noise band)."""
+    if quadrant(growth, inflation) != "uncertain":
+        return None
+    steady = [axis for axis, d in (("growth", growth), ("inflation", inflation)) if d == "flat"]
     return (
-        f"Latest print: growth {growth}, inflation {inflation}. Uncertain means at "
-        "least one axis is flat — it moves less than its noise threshold — so no "
-        "quadrant is named"
+        f"No quadrant (Uncertain): {' and '.join(steady)} neither speeding up nor slowing — "
+        "a quadrant needs both axes to move"
     )
 
 
+def regime_title(regime: dict[str, Any]) -> str:
+    """The regime's headline on every front. An Uncertain regime is named by
+    today's two axes, its date kept apart: the axes are today's, the absence of
+    a quadrant is what has lasted since then."""
+    since = regime.get("start_date")
+    if regime.get("regime_type_id") == "uncertain" and regime.get("axes_name"):
+        return f"{regime['axes_name']} — no quadrant since {since}"
+    return f"{regime.get('regime_name', '?')}" + (f" since {since}" if since else "")
+
+
 def _regime_header(regime: dict[str, Any], liquidity: dict[str, Any]) -> list[str]:
-    since = f" since {regime['start_date']}" if regime.get("start_date") else ""
-    lines = [f"📊 Regime: {regime.get('regime_name', '?')}{since} ({regime_strength(regime)})"]
+    lines = [f"📊 Regime: {regime_title(regime)} ({regime_strength(regime)})"]
     leaning = regime_leaning(regime)
     if leaning:
         lines.append(f"   {leaning}")
@@ -1241,6 +1264,7 @@ async def _regime_leaning(db: InvestmentDB) -> dict[str, Any]:
         # The sentence itself, so the text, the mail and the dashboard print
         # one wording rather than three copies of it.
         "axes": axes_sentence(*axes) if axes else None,
+        "axes_name": axes_name(*axes) if axes else None,
         "leaning_type_id": candidate,
         "leaning_name": rows[0]["name"],
         "leaning_directions": describe_directions(candidate),

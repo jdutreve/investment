@@ -871,7 +871,11 @@ function MacroBoard({
   regime: Row;
   liquidity: Row;
 }) {
-  const name = s(regime, "regime_name") ?? s(regime, "regime_type_id");
+  // An Uncertain regime is named by today's two axes (digest.regime_title)
+  const name =
+    (s(regime, "regime_type_id") === "uncertain" ? s(regime, "axes_name") : null) ??
+    s(regime, "regime_name") ??
+    s(regime, "regime_type_id");
   const state = s(liquidity, "state");
   const groups = [...new Set(board.map((line) => line.group))];
   // Counted as the legend colours them (owner, 2026-10-17: "3 of 18" beside
@@ -895,7 +899,7 @@ function MacroBoard({
               {/* a 0-100 strength score, not a probability (digest.regime_strength) */}
               {strengthText(s(regime, "confidence"))}
               {s(regime, "start_date")
-                ? ` · since ${date(s(regime, "start_date"))}`
+                ? ` · ${s(regime, "regime_type_id") === "uncertain" ? "no quadrant" : "in force"} since ${date(s(regime, "start_date"))}`
                 : ""}
             </div>
           ) : null}
