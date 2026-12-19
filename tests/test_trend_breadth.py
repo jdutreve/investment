@@ -29,8 +29,8 @@ def test_six_of_eight_falling_turns_it_on_and_says_it_is_no_order() -> None:
     assert gauge.share == 6 / 8 and gauge.on
     assert all(gauge.moved[t] == 1.0 for t in falling)
     lines = tb.sentences(gauge)
-    assert "75% of eight markets in a downtrend (6 under both" in lines[0]
-    assert lines[-1].startswith("Information, not an order")
+    assert lines[0].startswith("Markets in a downtrend: 75% ████████░░ — alert at 50%, ON")
+    assert len(lines) <= 2  # the gauge, then what followed such weeks
 
 
 def test_nothing_is_read_before_the_longest_average_has_warmed_up() -> None:

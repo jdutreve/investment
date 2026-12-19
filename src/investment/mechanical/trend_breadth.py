@@ -106,26 +106,34 @@ def measure(prices: Mapping[str, pd.Series]) -> TrendBreadth | None:
     )
 
 
+INFO = (
+    "Information, not an order. The stack's trend rule (a price under its 150- or "
+    "300-day average moves half of that market to safety, under both all of it) read "
+    "on eight markets at once; the gauge is the share it would move. It reads turbulence "
+    "already under way and changes no book."
+)
+
+
+def _bar(share: float, width: int = 10) -> str:
+    filled = round(share * width)
+    return "█" * filled + "░" * (width - filled)
+
+
 def sentences(b: TrendBreadth) -> list[str]:
-    """The gauge in words, the same on every front."""
-    below_both = sum(1 for v in b.moved.values() if v >= 1.0)
-    below_one = sum(1 for v in b.moved.values() if 0.0 < v < 1.0)
-    head = (
-        f"Trend breadth: {b.share:.0%} of eight markets in a downtrend ({below_both} under "
-        f"both their 150- and 300-day averages, {below_one} under one) — alert at "
-        f"{ALERT_SHARE:.0%}"
-    )
-    if not b.on:
-        return [f"{head}, off ({b.as_of})."]
-    lines = [f"{head}, ON since {b.on_since} ({b.as_of})."]
-    if b.fall_usual > 0:
+    """Two lines, the same on every text front: the gauge, then what followed
+    such weeks in the past (owner, 2026-12-19: the gauge and its history apart;
+    the bear-market rate, no different from usual, is left out as saying nothing)."""
+    state = f"ON since {b.on_since}" if b.on else "off"
+    lines = [
+        f"Markets in a downtrend: {b.share:.0%} {_bar(b.share)} — alert at "
+        f"{ALERT_SHARE:.0%}, {state} ({b.as_of})"
+    ]
+    if b.on and b.fall_usual > 0:
         lines.append(
-            f"In the history, a {FALL:.0%} fall of the S&P 500 within 3 months followed "
-            f"{b.fall_on:.0%} of such weeks against {b.fall_usual:.0%} usually "
-            f"({b.fall_on / b.fall_usual:.1f}x the usual risk); a {BEAR:.0%} fall within a "
-            f"year: {b.bear_on:.0%} against {b.bear_usual:.0%}."
+            f"Weeks like this, in the past: a {FALL:.0%} fall of the S&P 500 within 3 months "
+            f"{b.fall_on:.0%} of the time, against {b.fall_usual:.0%} usually "
+            f"({b.fall_on / b.fall_usual:.1f}x)."
         )
-    lines.append("Information, not an order: it reads turbulence under way and moves no book.")
     return lines
 
 

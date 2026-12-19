@@ -1148,3 +1148,82 @@ details.reading p {
   color: var(--ink-secondary);
   font-style: italic;
 }
+
+/* The trend-breadth gauge (Overview's BreadthCard): one bar with its alert
+   mark, eight market dots, and what followed such weeks, apart. */
+.tone-bg-good { background: var(--heat-good); }
+.tone-bg-warn { background: #e8730c; }
+.tone-bg-bad { background: #d92d20; }
+.tone-bg-neutral { background: var(--ink-muted); }
+.tone-good { color: var(--status-good); }
+.tone-bad { color: var(--status-critical); }
+.info-dot {
+  display: inline-flex;
+  margin-left: 6px;
+  color: var(--ink-muted);
+  cursor: help;
+  vertical-align: middle;
+}
+.breadth-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+.breadth-value {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.breadth-track {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface-sunken);
+  margin-bottom: 22px;
+}
+.breadth-fill {
+  height: 100%;
+  border-radius: inherit;
+}
+.breadth-mark {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 18px;
+  background: var(--ink);
+}
+.breadth-mark span {
+  position: absolute;
+  top: 19px;
+  left: -20px;
+  width: 60px;
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+.breadth-markets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12.5px;
+}
+.breadth-history {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.breadth-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 12.5px;
+}
+.breadth-row-label { width: 120px; color: var(--ink-secondary); }
+.breadth-row-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-sunken);
+}
+.breadth-row-value { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }

@@ -60,6 +60,9 @@ from investment.mechanical.market_signal import (
     load_series,
 )
 from investment.mechanical.metals import Cycle, Metals, load_metals
+from investment.mechanical.trend_breadth import ALERT_SHARE as TREND_BREADTH_ALERT
+from investment.mechanical.trend_breadth import INFO as TREND_BREADTH_INFO
+from investment.mechanical.trend_breadth import MARKETS as TREND_BREADTH_MARKETS
 from investment.mechanical.trend_breadth import load_trend_breadth
 from investment.mechanical.trend_breadth import sentences as trend_breadth_sentences
 from investment.mechanical.worker_book import PORTFOLIO_ID as WORKER_BOOK_ID
@@ -1076,7 +1079,13 @@ async def _trend_breadth(db: InvestmentDB) -> dict[str, Any] | None:
     breadth = await load_trend_breadth(db)
     if breadth is None:
         return None
-    return {**dataclasses.asdict(breadth), "lines": trend_breadth_sentences(breadth)}
+    return {
+        **dataclasses.asdict(breadth),
+        "lines": trend_breadth_sentences(breadth),
+        "info": TREND_BREADTH_INFO,
+        "markets": TREND_BREADTH_MARKETS,
+        "alert_share": TREND_BREADTH_ALERT,
+    }
 
 
 def trend_breadth_lines(breadth: dict[str, Any] | None) -> list[str]:
@@ -1085,7 +1094,8 @@ def trend_breadth_lines(breadth: dict[str, Any] | None) -> list[str]:
         return []
     icon = "🌧️" if breadth["on"] else "🌤️"
     first, *rest = breadth["lines"]
-    return [f"{icon} {first}", *(f"   {line}" for line in rest)]
+    # the text fronts have no hover: the information note closes the block
+    return [f"{icon} {first}", *(f"   {line}" for line in rest), "   (information, moves no book)"]
 
 
 async def _worker_book(db: InvestmentDB) -> dict[str, Any] | None:

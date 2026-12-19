@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bell, Compass, Gauge, TrendingUp } from "lucide-react";
+import { Bell, Compass, Gauge, Info, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   get,
@@ -13,6 +13,7 @@ import {
   type Overview as OverviewData,
   type Row,
   type StackPayload,
+  type TrendBreadth,
 } from "../api";
 import { AlertList } from "../components/Bits";
 import { ErrorState } from "../components/States";
@@ -1151,6 +1152,82 @@ function Lighthouses({ invariants }: { invariants: Row[] }) {
   );
 }
 
+/** The trend-breadth gauge drawn: one bar with its alert mark, the eight
+ * markets as dots in the page's trend vocabulary, and — apart, below — what
+ * followed such weeks in the past. The note that it is information, not an
+ * order, sits behind the (i) (owner, 2026-12-19). */
+function BreadthCard({ breadth }: { breadth: TrendBreadth }) {
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  const tone = breadth.on ? "bad" : "good";
+  const max = Math.max(breadth.fall_on, breadth.fall_usual, 0.01);
+  return (
+    <div className="card" style={{ marginTop: 14 }}>
+      <h2>
+        <Gauge size={14} /> Markets in a downtrend
+        <span className="info-dot" title={breadth.info} aria-label={breadth.info}>
+          <Info size={13} />
+        </span>
+      </h2>
+      <div className="breadth-head">
+        <span className={`breadth-value tone-${tone}`}>{pct(breadth.share)}</span>
+        <span className="muted">
+          {breadth.on ? `alert since ${date(breadth.on_since)}` : "no alert"} · {date(breadth.as_of)}
+        </span>
+      </div>
+      <div className="breadth-track">
+        <div
+          className={`breadth-fill tone-bg-${tone}`}
+          style={{ width: pct(breadth.share) }}
+        />
+        <div className="breadth-mark" style={{ left: pct(breadth.alert_share) }}>
+          <span>alert {pct(breadth.alert_share)}</span>
+        </div>
+      </div>
+      <div className="breadth-markets">
+        {Object.entries(breadth.markets).map(([ticker, name]) => {
+          const state = trendState(breadth.moved[ticker] ?? 0);
+          return (
+            <span key={ticker} title={`${name}: ${state.word}`}>
+              <span className={`swatch dot tone-bg-${state.tone}`} />
+              {name}
+            </span>
+          );
+        })}
+      </div>
+      <div className="legend" style={{ marginTop: 6 }}>
+        <span><span className="swatch dot tone-bg-good" />in trend</span>
+        <span><span className="swatch dot tone-bg-warn" />under one average</span>
+        <span><span className="swatch dot tone-bg-bad" />under both</span>
+      </div>
+      {breadth.on && breadth.fall_usual > 0 ? (
+        <div className="breadth-history">
+          <div className="macro-label">
+            In the past, after weeks like this: S&amp;P 500 down 10% or more within 3 months
+          </div>
+          {[
+            ["weeks like this", breadth.fall_on, "bad"],
+            ["usually", breadth.fall_usual, "neutral"],
+          ].map(([label, value, t]) => (
+            <div className="breadth-row" key={String(label)}>
+              <span className="breadth-row-label">{String(label)}</span>
+              <div className="breadth-row-track">
+                <div
+                  className={`breadth-fill tone-bg-${String(t)}`}
+                  style={{ width: `${(Number(value) / max) * 100}%` }}
+                />
+              </div>
+              <span className="breadth-row-value">{pct(Number(value))}</span>
+            </div>
+          ))}
+          <div className="muted">
+            {(breadth.fall_on / breadth.fall_usual).toFixed(1)}× the usual risk
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function Overview() {
   const { data, error, isPending, isFetching } = useQuery({
     queryKey: ["overview"],
@@ -1210,19 +1287,7 @@ export function Overview() {
         )}
       </div>
 
-      {data.trend_breadth ? (
-        <div className="card" style={{ marginTop: 14 }}>
-          <h2>
-            <Gauge size={14} /> Trend breadth
-          </h2>
-          {/* the sentences are built once, in mechanical/trend_breadth.sentences */}
-          {data.trend_breadth.lines.map((line, i) => (
-            <p key={i} className={i === 0 ? undefined : "muted"}>
-              {line}
-            </p>
-          ))}
-        </div>
-      ) : null}
+      {data.trend_breadth ? <BreadthCard breadth={data.trend_breadth} /> : null}
 
       <div style={{ marginTop: 14 }}>
         <AssetsCard

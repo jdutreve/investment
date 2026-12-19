@@ -104,7 +104,22 @@ export interface Overview {
   forecast_record: Row | null;
   // How many markets are in a downtrend at once (mechanical/trend_breadth.py);
   // `lines` is the wording every front prints.
-  trend_breadth: (Row & { on: boolean; lines: string[] }) | null;
+  trend_breadth: TrendBreadth | null;
+}
+
+// How many markets are in a downtrend (mechanical/trend_breadth.py).
+export interface TrendBreadth {
+  as_of: string;
+  share: number;
+  moved: Record<string, number>;
+  on: boolean;
+  on_since: string | null;
+  fall_on: number;
+  fall_usual: number;
+  lines: string[];
+  info: string;
+  markets: Record<string, string>;
+  alert_share: number;
 }
 
 // One series of the macro board (market/macro_board.py).
