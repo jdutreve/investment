@@ -105,6 +105,8 @@ export interface Overview {
   // How many markets are in a downtrend at once (mechanical/trend_breadth.py);
   // `lines` is the wording every front prints.
   trend_breadth: TrendBreadth | null;
+  // The digest in four plain lines (telegram/executive_summary.py).
+  summary: string[];
 }
 
 // How many markets are in a downtrend (mechanical/trend_breadth.py).

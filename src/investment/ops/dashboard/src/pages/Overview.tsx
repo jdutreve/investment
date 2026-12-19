@@ -1271,6 +1271,18 @@ export function Overview() {
           owner acts on from this page: the bridge decides nothing (ADR-014),
           a hit rate of 0/0 is not a score, and the stack's standing has a page
           of its own. Alerts come first and are one sentence each. */}
+      {data.summary?.length ? (
+        <div className="card summary-card">
+          <h2>In one minute</h2>
+          {/* built once, in telegram/executive_summary.py */}
+          <ul>
+            {data.summary.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <AlertList alerts={data.alerts} />
 
       <div style={{ marginTop: 14 }}>

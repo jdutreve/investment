@@ -551,6 +551,11 @@ def render_digest_html(inputs: DigestInputs, live: dict[str, Any], today: date) 
         "the market data under every figure stops at the prior close — markets do not "
         "trade weekends.</font></p>"
     )
+    summary = inputs.get("summary") or []
+    if summary:
+        parts.append("<h2>In one minute</h2><ul>")
+        parts += [f"<li>{_esc(line)}</li>" for line in summary]
+        parts.append("</ul>")
     parts += _alerts_section(inputs.get("alerts") or [])
     parts += _regime_section(inputs.get("regime") or {}, inputs.get("global_liquidity") or {})
     parts += _lines_section(trend_breadth_lines(inputs.get("trend_breadth")))

@@ -1227,3 +1227,7 @@ details.reading p {
   background: var(--surface-sunken);
 }
 .breadth-row-value { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* The executive summary at the head of the Overview (owner, 2026-12-19). */
+.summary-card ul { margin: 4px 0 0; padding-left: 18px; }
+.summary-card li { margin: 5px 0; font-size: 14px; line-height: 1.45; }

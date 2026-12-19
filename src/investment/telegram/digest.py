@@ -68,6 +68,7 @@ from investment.mechanical.trend_breadth import sentences as trend_breadth_sente
 from investment.mechanical.worker_book import PORTFOLIO_ID as WORKER_BOOK_ID
 from investment.mechanical.worker_book import book_context
 from investment.planner.worker_history import WORKER_READING_EVENT
+from investment.telegram.executive_summary import summary_lines
 from investment.worker.result import journalled_sections
 from investment.writeback.writeback import MARKET_SIGNAL_EVENT
 
@@ -924,6 +925,7 @@ def render_digest(
     worker_book: dict[str, Any] | None = None,
     owner_funds: list[dict[str, Any]] | None = None,
     trend_breadth: dict[str, Any] | None = None,
+    summary: list[str] | None = None,
 ) -> str:
     """The full weekly digest as text (docs/EXAMPLE.md Steps 8A/8B). All the
     percent formatting lives in the block helpers; the inputs are decimal
@@ -934,6 +936,7 @@ def render_digest(
     2026-08-15 reversed it, and the flag is gone rather than defaulted — a knob
     with one legal value is a knob the next reader has to prove is unused."""
     blocks = [
+        ["📝 In one minute", *(f"   • {line}" for line in summary), ""] if summary else [],
         _alert_block(alerts or []),
         _regime_header(regime, global_liquidity),
         ["", *trend_breadth_lines(trend_breadth)] if trend_breadth else [],
@@ -1008,6 +1011,8 @@ class DigestInputs(TypedDict):
     # How many markets are in a downtrend at once (`mechanical/trend_breadth.py`),
     # with its `lines` in words; None before every market has a year of prices.
     trend_breadth: dict[str, Any] | None
+    # The digest in four plain lines, first on every front (`executive_summary`).
+    summary: list[str]
 
 
 async def collect_digest_inputs(db: InvestmentDB, today: date | None = None) -> DigestInputs:
@@ -1046,10 +1051,13 @@ async def collect_digest_inputs(db: InvestmentDB, today: date | None = None) -> 
     evidence = await evidence_summaries(db, [str(r["id"]) for r in invariant_rows])
     invariants = [_with_evidence(dict(r), evidence.get(str(r["id"]))) for r in invariant_rows]
     market_signal = await _latest_market_signal_decision(db)
+    regime = dict(regime_rows[0]) | await _regime_leaning(db) if regime_rows else {}
+    coming_order = await _coming_order(db, today)
+    trend_breadth = await _trend_breadth(db)
     record = await load_forecast_record(db)
     has_forecasts = record.scored or record.open or record.unscorable
     return DigestInputs(
-        regime=dict(regime_rows[0]) | await _regime_leaning(db) if regime_rows else {},
+        regime=regime,
         global_liquidity=liquidity_standing,
         ranking=[dict(r) for r in ranking],
         invariants=invariants,
@@ -1064,14 +1072,15 @@ async def collect_digest_inputs(db: InvestmentDB, today: date | None = None) -> 
             if has_forecasts
             else None
         ),
-        coming_order=await _coming_order(db, today),
+        coming_order=coming_order,
         metals=_metals_standing(await load_metals(db, today)),
         worker_book=await _worker_book(db),
         owner_funds=[
             {**move, "name": OWNER_FUNDS[move["ticker"]]}
             for move in await asset_moves(db, tuple(OWNER_FUNDS), today)
         ],
-        trend_breadth=await _trend_breadth(db),
+        trend_breadth=trend_breadth,
+        summary=summary_lines(market_signal, coming_order, regime, trend_breadth),
     )
 
 
@@ -1222,7 +1231,13 @@ async def _regime_leaning(db: InvestmentDB) -> dict[str, Any]:
     prints = int(rows[0]["consecutive_prints"])
     record = leaning_record((await replay_persisted_inputs(db)).leanings, candidate, prints)
     axes = await latest_axes(db)
+    cpi = await db.query(
+        "SELECT level FROM market_data WHERE ticker = 'CPIAUCSL' ORDER BY ts DESC LIMIT 1"
+    )
     return {
+        "latest_growth": axes[0] if axes else None,
+        "latest_inflation": axes[1] if axes else None,
+        "latest_inflation_level": cpi[0]["level"] if cpi else None,
         # The sentence itself, so the text, the mail and the dashboard print
         # one wording rather than three copies of it.
         "axes": axes_sentence(*axes) if axes else None,
