@@ -744,15 +744,11 @@ async def test_a_database_with_no_print_replays_to_an_empty_history(tmp_path: Pa
         await db.close()
 
 
-def test_uncertain_is_said_in_its_two_axes_and_a_quadrant_needs_no_sentence() -> None:
-    """The owner reads which axis is flat and where the other points; a print
-    that names a quadrant already says both directions in its name."""
-    from investment.telegram.digest import axes_name, axes_sentence
+def test_uncertain_is_named_by_its_two_axes_and_a_quadrant_by_its_name() -> None:
+    from investment.telegram.digest import axes_name
 
     assert axes_name("flat", "rising") == "Growth steady, inflation rising"
-    sentence = axes_sentence("flat", "rising")
-    assert sentence is not None and "growth neither speeding up nor slowing" in sentence
-    assert axes_sentence("rising", "rising") is None and axes_name("rising", "rising") is None
+    assert axes_name("rising", "rising") is None
 
 
 async def test_the_latest_axes_are_classified_as_the_detector_classifies_them(
@@ -776,7 +772,6 @@ def test_the_speed_line_reads_level_against_norm_and_names_its_quadrant() -> Non
 
     line = speed_sentence(100.97, 3.73, 2.5)
     assert line is not None
-    assert "growth 101.0, above its decade's norm (100); inflation 3.7%, above 2.5%" in line
-    assert "→ Overheating" in line and "decides nothing" in line
+    assert line == "Speed: growth 101.0 (norm 100), inflation 3.7% (line 2.5%) → Overheating"
     assert "→ Deflation" in str(speed_sentence(99.0, 2.0, 2.5))
     assert speed_sentence(None, 3.7, 2.5) is None

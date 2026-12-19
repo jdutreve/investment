@@ -86,18 +86,6 @@ def pct(fraction: float | None, *, signed: bool = False) -> str:
     return f"{value:+.1f}%" if signed else f"{value:.1f}%"
 
 
-def regime_strength(regime: dict[str, Any]) -> str:
-    """`confidence` as what it is. It read "55.3%" and was taken for the
-    regime's probability (owner, 2026-10-28); it is a strength score,
-    `50 + 20 x each axis's strength + an acceleration bonus`, on 0-100
-    (`regime.compute_confidence`) — percent points, never a fraction, so it
-    must not go through `pct` either (the live 64.38 once printed "6438.1%")."""
-    confidence = regime.get("confidence")
-    if not isinstance(confidence, int | float):
-        return "signal strength n/a"
-    return f"signal strength {confidence:.0f}/100, not a probability"
-
-
 def regime_leaning(regime: dict[str, Any]) -> str | None:
     """Where the detector is heading, when it is not where it stands: the
     latest print's candidate and how far it is from confirmation (hysteresis,
@@ -152,25 +140,13 @@ def axes_name(growth: str, inflation: str) -> str | None:
     return f"Growth {AXIS_WORDS['growth'][growth]}, inflation {AXIS_WORDS['inflation'][inflation]}"
 
 
-def axes_sentence(growth: str, inflation: str) -> str | None:
-    """Why that is no quadrant, in words: a steady axis is neither speeding up
-    nor slowing (its smoothed change sits inside its noise band)."""
-    if quadrant(growth, inflation) != "uncertain":
-        return None
-    steady = [axis for axis, d in (("growth", growth), ("inflation", inflation)) if d == "flat"]
-    return (
-        f"No quadrant (Uncertain): {' and '.join(steady)} neither speeding up nor slowing — "
-        "a quadrant needs both axes to move"
-    )
-
-
 def regime_title(regime: dict[str, Any]) -> str:
     """The regime's headline on every front. An Uncertain regime is named by
     today's two axes, its date kept apart: the axes are today's, the absence of
     a quadrant is what has lasted since then."""
     since = regime.get("start_date")
     if regime.get("regime_type_id") == "uncertain" and regime.get("axes_name"):
-        return f"{regime['axes_name']} — no quadrant since {since}"
+        return str(regime["axes_name"])
     return f"{regime.get('regime_name', '?')}" + (f" since {since}" if since else "")
 
 
@@ -191,19 +167,16 @@ def speed_sentence(growth_level: Any, cpi: Any, cpi_line: Any) -> str | None:
         return None
     fast, high = growth_level > 100, cpi > cpi_line
     return (
-        f"Speed: growth {growth_level:.1f}, {'above' if fast else 'below'} its decade's norm "
-        f"(100); inflation {cpi:.1f}%, {'above' if high else 'below'} {cpi_line:g}% "
-        f"→ {SPEED_QUADRANTS[(fast, high)]} (description only, decides nothing)"
+        f"Speed: growth {growth_level:.1f} (norm 100), inflation {cpi:.1f}% (line {cpi_line:g}%) "
+        f"→ {SPEED_QUADRANTS[(fast, high)]}"
     )
 
 
 def _regime_header(regime: dict[str, Any], liquidity: dict[str, Any]) -> list[str]:
-    lines = [f"📊 Regime: {regime_title(regime)} ({regime_strength(regime)})"]
+    lines = [f"📊 Regime: {regime_title(regime)}"]
     leaning = regime_leaning(regime)
     if leaning:
         lines.append(f"   {leaning}")
-    if regime.get("axes"):
-        lines.append(f"   {regime['axes']}")
     if regime.get("speed"):
         lines.append(f"   {regime['speed']}")
     if liquidity:
@@ -1299,7 +1272,6 @@ async def _regime_leaning(db: InvestmentDB) -> dict[str, Any]:
         "latest_inflation_level": cpi[0]["level"] if cpi else None,
         # The sentence itself, so the text, the mail and the dashboard print
         # one wording rather than three copies of it.
-        "axes": axes_sentence(*axes) if axes else None,
         "axes_name": axes_name(*axes) if axes else None,
         "leaning_type_id": candidate,
         "leaning_name": rows[0]["name"],

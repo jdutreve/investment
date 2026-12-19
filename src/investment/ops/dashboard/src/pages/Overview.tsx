@@ -818,14 +818,6 @@ function MoveCell({ line }: { line: MacroLine }) {
   );
 }
 
-/** `confidence` as what it is: a 0-100 strength score, not a probability
- * (owner, 2026-10-28) — the same words as `digest.regime_strength`. */
-function strengthText(confidence: unknown): string {
-  return typeof confidence === "number"
-    ? `signal strength ${Math.round(confidence)}/100, not a probability`
-    : "signal strength n/a";
-}
-
 /** Where the detector is heading when it is not where it stands — the same
  * sentence as `digest.regime_leaning`, from the same fields. */
 function leaningText(regime: Row): string | null {
@@ -894,22 +886,11 @@ function MacroBoard({
           <div className="macro-value">
             {name ? String(name) : "not detected"}
           </div>
-          {name ? (
-            <div className="muted">
-              {/* a 0-100 strength score, not a probability (digest.regime_strength) */}
-              {strengthText(s(regime, "confidence"))}
-              {s(regime, "start_date")
-                ? ` · ${s(regime, "regime_type_id") === "uncertain" ? "no quadrant" : "in force"} since ${date(s(regime, "start_date"))}`
-                : ""}
-            </div>
+          {name && s(regime, "regime_type_id") !== "uncertain" && s(regime, "start_date") ? (
+            <div className="muted">since {date(s(regime, "start_date"))}</div>
           ) : null}
           {leaningText(regime) ? (
             <div className="muted">{leaningText(regime)}</div>
-          ) : null}
-          {/* what "Uncertain" stands for on the latest print — the sentence is
-              built once, in `digest.axes_sentence` */}
-          {typeof s(regime, "axes") === "string" ? (
-            <div className="muted">{String(s(regime, "axes"))}</div>
           ) : null}
           {/* the economy read on its speed, beside its acceleration (digest.speed_sentence) */}
           {typeof s(regime, "speed") === "string" ? (

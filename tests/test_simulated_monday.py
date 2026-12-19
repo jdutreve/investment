@@ -161,5 +161,5 @@ async def test_simulated_monday_runs_the_chain_and_emits_a_digest(db: Investment
 
     # the digest is readable and complete
     digest = holder["digest"]
-    assert "Regime: Stagflation since 2026-06-01 (signal strength 78/100" in digest
+    assert "Regime: Stagflation since 2026-06-01\n" in digest
     assert "def-pf: Sortino 1.18  Sharpe" in digest

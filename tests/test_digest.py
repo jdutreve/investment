@@ -84,7 +84,7 @@ def test_the_regime_says_where_the_detector_is_heading() -> None:
         "confirm_prints": 3,
     }
     text = _digest(regime=regime)
-    assert "Regime: Uncertain since 2026-01-16 (signal strength 55/100, not a probability)" in text
+    assert "Regime: Uncertain since 2026-01-16\n" in text
     assert (
         "   Latest print leans Goldilocks (growth rising, inflation falling): "
         "1 of 3 prints to confirm"
@@ -109,7 +109,7 @@ def test_the_regime_says_where_the_detector_is_heading() -> None:
 def test_render_is_complete_and_readable() -> None:
     text = _digest()
     # the regime with its strength, said as a score and not as a probability
-    assert "Regime: Stagflation (signal strength 78/100, not a probability)" in text
+    assert "Regime: Stagflation\n" in text
     # ranking, and a low Calmar printed without a warning
     assert "1. 4S Balanced: Sortino 1.18  Sharpe" in text
     assert "Calmar 1.9" in text and "NAV n/a" in text  # no nav on this fixture row
@@ -238,7 +238,7 @@ async def test_build_digest_renders_from_the_db_alone(db: InvestmentDB) -> None:
             v=value,
         )
     text = await D.build_digest(db, today=date(2026, 7, 20))
-    assert "Regime: Stagflation since 2026-06-01 (signal strength 78/100" in text
+    assert "Regime: Stagflation since 2026-06-01\n" in text
     assert (
         "Latest print leans Goldilocks (growth rising, inflation falling): 1 of 3 prints"
     ) in text

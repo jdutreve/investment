@@ -38,7 +38,6 @@ from investment.telegram.digest import (
     owner_fund_lines,
     pct,
     regime_leaning,
-    regime_strength,
     regime_title,
     signal_label,
     trend_breadth_lines,
@@ -126,22 +125,11 @@ def _regime_section(regime: dict[str, Any], liquidity: dict[str, Any]) -> list[s
                 (_esc(regime_title(regime)), "left", None, True),
             ]
         ),
-        _drow(
-            [
-                ("Strength", "left", None, False),
-                (_esc(regime_strength(regime)), "left", None, False),
-            ],
-            _ALT,
-        ),
     ]
     leaning = regime_leaning(regime)
     if leaning:
         lines.append(
             _drow([("Heading", "left", None, False), (_esc(leaning), "left", None, False)])
-        )
-    if regime.get("axes"):
-        lines.append(
-            _drow([("Axes", "left", None, False), (_esc(str(regime["axes"])), "left", None, False)])
         )
     if regime.get("speed"):
         lines.append(
