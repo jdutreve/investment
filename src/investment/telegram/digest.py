@@ -60,6 +60,8 @@ from investment.mechanical.market_signal import (
     load_series,
 )
 from investment.mechanical.metals import Cycle, Metals, load_metals
+from investment.mechanical.trend_breadth import load_trend_breadth
+from investment.mechanical.trend_breadth import sentences as trend_breadth_sentences
 from investment.mechanical.worker_book import PORTFOLIO_ID as WORKER_BOOK_ID
 from investment.mechanical.worker_book import book_context
 from investment.planner.worker_history import WORKER_READING_EVENT
@@ -918,6 +920,7 @@ def render_digest(
     metals: dict[str, Any] | None = None,
     worker_book: dict[str, Any] | None = None,
     owner_funds: list[dict[str, Any]] | None = None,
+    trend_breadth: dict[str, Any] | None = None,
 ) -> str:
     """The full weekly digest as text (docs/EXAMPLE.md Steps 8A/8B). All the
     percent formatting lives in the block helpers; the inputs are decimal
@@ -930,6 +933,7 @@ def render_digest(
     blocks = [
         _alert_block(alerts or []),
         _regime_header(regime, global_liquidity),
+        ["", *trend_breadth_lines(trend_breadth)] if trend_breadth else [],
         _metals_block(metals),
         _owner_fund_block(owner_funds),
         _ranking_block(ranking),
@@ -998,6 +1002,9 @@ class DigestInputs(TypedDict):
     worker_book: dict[str, Any] | None
     # The owner's own funds against the trend lines (seed_data.OWNER_FUNDS).
     owner_funds: list[dict[str, Any]]
+    # How many markets are in a downtrend at once (`mechanical/trend_breadth.py`),
+    # with its `lines` in words; None before every market has a year of prices.
+    trend_breadth: dict[str, Any] | None
 
 
 async def collect_digest_inputs(db: InvestmentDB, today: date | None = None) -> DigestInputs:
@@ -1061,7 +1068,24 @@ async def collect_digest_inputs(db: InvestmentDB, today: date | None = None) -> 
             {**move, "name": OWNER_FUNDS[move["ticker"]]}
             for move in await asset_moves(db, tuple(OWNER_FUNDS), today)
         ],
+        trend_breadth=await _trend_breadth(db),
     )
+
+
+async def _trend_breadth(db: InvestmentDB) -> dict[str, Any] | None:
+    breadth = await load_trend_breadth(db)
+    if breadth is None:
+        return None
+    return {**dataclasses.asdict(breadth), "lines": trend_breadth_sentences(breadth)}
+
+
+def trend_breadth_lines(breadth: dict[str, Any] | None) -> list[str]:
+    """The gauge's lines on every channel, its first line the heading."""
+    if not breadth:
+        return []
+    icon = "🌧️" if breadth["on"] else "🌤️"
+    first, *rest = breadth["lines"]
+    return [f"{icon} {first}", *(f"   {line}" for line in rest)]
 
 
 async def _worker_book(db: InvestmentDB) -> dict[str, Any] | None:

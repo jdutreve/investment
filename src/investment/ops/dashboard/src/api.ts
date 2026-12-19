@@ -102,6 +102,9 @@ export interface Overview {
   // The Worker's record as forecaster (mechanical/forecasts.py), with the
   // one-sentence summary every front prints; null before any forecast.
   forecast_record: Row | null;
+  // How many markets are in a downtrend at once (mechanical/trend_breadth.py);
+  // `lines` is the wording every front prints.
+  trend_breadth: (Row & { on: boolean; lines: string[] }) | null;
 }
 
 // One series of the macro board (market/macro_board.py).

@@ -40,6 +40,7 @@ from investment.telegram.digest import (
     regime_leaning,
     regime_strength,
     signal_label,
+    trend_breadth_lines,
     worker_book_lines,
 )
 from investment.worker.result import journalled_sections
@@ -552,6 +553,7 @@ def render_digest_html(inputs: DigestInputs, live: dict[str, Any], today: date) 
     )
     parts += _alerts_section(inputs.get("alerts") or [])
     parts += _regime_section(inputs.get("regime") or {}, inputs.get("global_liquidity") or {})
+    parts += _lines_section(trend_breadth_lines(inputs.get("trend_breadth")))
     parts += _lines_section(owner_fund_lines(inputs.get("owner_funds")))
     parts += _ranking_section(inputs.get("ranking") or [], today)
     parts += _worker_book_section(inputs.get("worker_book"))

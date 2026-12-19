@@ -1210,6 +1210,20 @@ export function Overview() {
         )}
       </div>
 
+      {data.trend_breadth ? (
+        <div className="card" style={{ marginTop: 14 }}>
+          <h2>
+            <Gauge size={14} /> Trend breadth
+          </h2>
+          {/* the sentences are built once, in mechanical/trend_breadth.sentences */}
+          {data.trend_breadth.lines.map((line, i) => (
+            <p key={i} className={i === 0 ? undefined : "muted"}>
+              {line}
+            </p>
+          ))}
+        </div>
+      ) : null}
+
       <div style={{ marginTop: 14 }}>
         <AssetsCard
           assets={macro.data?.assets ?? []}
