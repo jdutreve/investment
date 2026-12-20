@@ -1084,6 +1084,28 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="docs/research/2026-12-20-spy-oil-growth/README.md",
     ),
+    Finding(
+        measured_on=date(2026, 12, 20),
+        about="indicators",
+        question=(
+            "Does the US oil bill as a share of GDP (WTI x 20 mb/d / nominal GDP) foretell "
+            "growth — above 5%, up 1 point in 12 months, or at its 36-month high?"
+        ),
+        answer="no — none of the three readings",
+        evidence=(
+            "1993-2026, 12 months later, flagged minus not: above 5% (10 months, none after "
+            "2013) industrial production y/y -9.7pp [90%: -14.3, +2.0]; at a 36-month high "
+            "-2.6pp [-6.0, +0.5], unemployment +0.6pp [-0.3, +1.5], halves differ; up 1 point "
+            "-2.5pp [-6.7, +2.1]. Today 1.9%, median 2.1%. A high bill goes with stronger "
+            "output NOW (+2.4pp [+1.1, +3.8]): demand lifts oil."
+        ),
+        consequence=(
+            "The oil bill rises with growth before it hurts it, and its one damaging level "
+            "(2008) is a single episode. Do not read a rising oil bill as a growth warning; "
+            "above 5% of GDP it is a hypothesis, not a measurement."
+        ),
+        record="docs/research/2026-12-20-oil-bill-share/README.md",
+    ),
 )
 
 _HEADINGS = {
