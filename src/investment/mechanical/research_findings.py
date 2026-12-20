@@ -1064,6 +1064,26 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="docs/research/2026-12-19-speed-quadrant/README.md",
     ),
+    Finding(
+        measured_on=date(2026, 12, 20),
+        about="indicators",
+        question=(
+            "Is S&P 500 / oil (SPY/WTI) above its 7-year median a growth indicator — does it "
+            "go with, or foretell, US output growth and unemployment?"
+        ),
+        answer="no — neither coincident nor leading",
+        evidence=(
+            "1998-2026, 337 months, STRONG minus WEAK: industrial production y/y now -0.06pp "
+            "[90%: -1.91, +2.09], 12 months later +0.00pp [-2.22, +2.08]; unemployment change "
+            "next 12 months -0.37pp [-1.13, +0.41]; halves change sign. Oil alone: cheap oil "
+            "goes with WEAKER output now (-2.3pp [-4.6, -0.7]), since oil falls in recessions."
+        ),
+        consequence=(
+            "The ratio mostly reads the oil price, which falls when growth weakens. Do not "
+            "read SPY/WTI against its 7-year median as a growth signal."
+        ),
+        record="docs/research/2026-12-20-spy-oil-growth/README.md",
+    ),
 )
 
 _HEADINGS = {
