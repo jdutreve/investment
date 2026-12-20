@@ -1129,6 +1129,28 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="docs/research/2026-12-20-gave-growth-axis-long/README.md",
     ),
+    Finding(
+        measured_on=date(2026, 12, 20),
+        about="indicators",
+        question=(
+            "Over 1975-2026, does 10-year Treasuries / gold below its 7-year mean (Charles "
+            "Gave's money axis) describe inflation, better than gold alone, and does his "
+            "four-quadrant dial (S&P, gold, cash, bonds) allocate better than plain mixes?"
+        ),
+        answer="coincident yes; not better than gold",
+        evidence=(
+            "622 months. PRINTED minus SOLID: CPI y/y +2.0pp [90%: +0.4, +3.5], both halves; "
+            "its 12-month change -0.2pp [-1.1, +0.6]; real bill rate 2.0pp lower. Against gold "
+            "alone +0.24 [-0.19, +0.74]. 2 false spells in 5. Dial 9.69% a year, max drawdown "
+            "-26.0%; 60/40 10.06%, -27.0%; the four equally 7.55%, -13.0%."
+        ),
+        consequence=(
+            "It labels the inflation LEVEL and negative real rates at the time, not their "
+            "turns, and gold's own trend says as much. Read it as a coincident label; do not "
+            "propose the dial as an allocation: it is a 60/40 with a lower return."
+        ),
+        record="docs/research/2026-12-20-gave-money-axis-long/README.md",
+    ),
 )
 
 _HEADINGS = {
