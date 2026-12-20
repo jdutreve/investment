@@ -11,8 +11,14 @@ wrong, and this module is what finds out. No LLM here: the outcome is a print in
 POINT IN TIME (ADR-003). A forecast is scored on the last print whose `ts` is on
 or before its `resolve_on`, which is by construction what was knowable that day,
 so a monthly series is read as it stood then and never revised by a later print.
-The catch-up runs first in the chain, so by the time this job runs on or after
-`resolve_on`, everything knowable on that day is in the table.
+
+SCORED ONLY ONCE THE SERIES HAS MOVED PAST `resolve_on` — a print dated after
+it. Until then the last print on or before the date may not be the last one
+knowable that day: the catch-up runs first in the chain, but a series it failed
+to fetch keeps its old rows, and the chain goes on. On 2026-12-20 a run with no
+network scored three forecasts on the prints of 2026-12-11, one of them on the
+wrong side (found by the GPT-6.3 Astra shadow Worker). A forecast waits for its
+next print instead: about a week for a daily series, a month for a monthly one.
 
 THE SCORE IS THE BRIER SCORE, the mean of (probability - outcome)², and it is
 always shown beside 0.25 — what saying 50% to everything scores — because a
@@ -150,6 +156,13 @@ def resolve(
     )
 
 
+def has_moved_past(series: pd.Series, resolve_on: date) -> bool:
+    """Whether the series holds a print dated after `resolve_on`, so that its
+    last print on or before that date is final (see the module docstring)."""
+    known = series.dropna()
+    return not known.empty and known.index[-1] > pd.Timestamp(resolve_on)
+
+
 def reference_series(
     known: pd.Series, *, compared_with: str, threshold: float | None, window_days: int | None
 ) -> pd.Series | str:
@@ -283,13 +296,20 @@ async def score_due_forecasts(db: InvestmentDB, today: date) -> int:
         today=today.isoformat(),
     )
     series_by_ticker: dict[str, pd.Series] = {}
+    scored = 0
     for row in due:
         ticker = str(row["ticker"])
         if ticker not in series_by_ticker:
             series_by_ticker[ticker] = await ratios.load_price(db, ticker)
+        resolve_on = date.fromisoformat(str(row["resolve_on"]))
+        # A series with no print at all is unscorable now, not awaiting one.
+        if not series_by_ticker[ticker].dropna().empty and not has_moved_past(
+            series_by_ticker[ticker], resolve_on
+        ):
+            continue
         outcome = resolve(
             series_by_ticker[ticker],
-            resolve_on=date.fromisoformat(str(row["resolve_on"])),
+            resolve_on=resolve_on,
             side=str(row["side"]),
             compared_with=str(row["compared_with"]),
             threshold=row["threshold"],
@@ -330,9 +350,12 @@ async def score_due_forecasts(db: InvestmentDB, today: date) -> int:
                 reason=payload.get("unscorable_reason"),
                 id=row["id"],
             )
+        scored += 1
     if due:
-        logger.info("forecasts: %d scored", len(due))
-    return len(due)
+        logger.info(
+            "forecasts: %d scored, %d due awaiting a later print", scored, len(due) - scored
+        )
+    return scored
 
 
 @dataclasses.dataclass(frozen=True)

@@ -250,6 +250,26 @@ def test_too_little_history_gives_no_base_rate() -> None:
     )
 
 
+async def test_a_due_forecast_waits_while_its_series_has_no_print_after_its_date(
+    db: InvestmentDB,
+) -> None:
+    """2026-12-20: a catch-up with no network left the prints of the week before,
+    and the forecasts due were scored on them. A due forecast now waits until
+    the series holds a print after its date, then is scored on the right one."""
+    due = MADE_ON + timedelta(weeks=2)
+    # Prints stop nine days before the due date: a refresh that failed.
+    await _prices(db, "IEF", MADE_ON - timedelta(days=5), [480.0] * 10)
+    await _record(db, [_forecast("IEF", 490.0, 0.8)])
+    assert await score_due_forecasts(db, due) == 0
+    assert (await load_forecast_record(db)).open == 1
+
+    # The refresh comes back: 500 on the due date, and a print after it.
+    await _prices(db, "IEF", MADE_ON + timedelta(days=5), [500.0] * 11)
+    assert await score_due_forecasts(db, due + timedelta(days=1)) == 1
+    (row,) = await db.query("SELECT came_true, observed_on FROM forecast")
+    assert row["came_true"] == 1 and row["observed_on"] == due.isoformat()
+
+
 async def test_a_forecast_carries_its_base_rate_and_is_scored_against_it(
     db: InvestmentDB,
 ) -> None:

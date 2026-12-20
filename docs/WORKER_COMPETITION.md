@@ -4,7 +4,9 @@ Owner, 2026-12-06: "keep a competition notebook between these two Workers, to
 refine their respective relevance. The measurement will decide."
 
 **Production:** `google/gemini-4-neon` (the `.env`'s `WORKER_MODEL`, owner
-decision 2026-11-29). **Shadow:** `anthropic/claude-opus-5.5`.
+decision 2026-11-29). **Shadows:** `anthropic/claude-opus-5.5`, and from
+2026-12-20 `openai/gpt-6.3-astra` (owner: "redo the Worker with gpt-6.3-astra
+and compare it with the other two").
 
 ## The protocol
 
@@ -43,11 +45,85 @@ decision 2026-11-29). **Shadow:** `anthropic/claude-opus-5.5`.
 
 | | confirmed useful | refuted | pending | unmeasurable | already decided |
 |---|---|---|---|---|---|
-| Gemini 4 Neon | 2 | 2 | 2 | 0 | 0 |
-| Opus 5.5 | 2 | 0 | 3 | 1 | 0 |
+| Gemini 4 Neon | 2 | 2 | 4 | 0 | 0 |
+| Opus 5.5 | 2 | 0 | 5 | 1 | 0 |
+| GPT-6.3 Astra | 1 | 0 | 1 | 0 | 0 |
 
 Opus's process idea of 2026-12-06 (flip prices on the coming order) was applied
 by the owner on 2026-12-13 and counts as confirmed useful.
+
+## Week of 2026-12-20
+
+Same context (`PlannerContextEvent 01MA98CF4610B9MJMYJ0EY5PKV`), read after a
+chain re-run by hand: the 08:00 run had no network, so its catch-up fetched
+nothing and its UC8 failed three times. Opus: 299 s, 5 tool calls, 0.97 $.
+Astra: 161 s, 21 tool calls, 1.05 $. The shadows' invariants below were
+measured on their own copies of the backup; filing them live waits for the
+next stop of the agent.
+
+**Gemini 4 Neon (production)**
+- *new_invariant* `inv-01MA98M4XJDQ2FYQ5WB99MSV4G`: asset managers ≥ 25% long
+  and leveraged funds ≤ -20% in 10-year futures → bonds lag → **pending**,
+  6/10 at birth against a null of 0.50 (the bar at 10 is 10; at 20, 17). Its
+  rationale announced 25 quarters; the engine found 10 decided moments.
+- *new_invariant* `inv-01MA98M4YANTB8885YGN3V2TT4`: DFII5 ≥ 1.5% and rising →
+  bonds lag → **pending**, 6/9. Its third DFII5 claim in three weeks (2026-12-06,
+  2026-12-13), each a looser variant: no diversity. It announced 33 quarters.
+- *data*: 10-year breakevens (T10YIE), German and Japanese 10-year yields →
+  the owner took **the Japanese yield only** ("Germany is not big enough");
+  the breakevens and the Bund are refused. Pending its implementation.
+- Its own book: unchanged, SHY 40 · cash 40 · SPY 20.
+
+**Opus 5.5 (shadow)**
+- *new_invariant*: oil falling fast (`oil.speed < -8`) → bonds beat the other
+  classes → **pending**, 2/7 at birth: leaning refuted.
+- *new_invariant*: asset managers > 30% long 10-year futures → bonds lag →
+  **pending**, 5/6 at birth. The broader version of its own claim of
+  2026-11-22, which the engine could not judge on 3 moments.
+- *data*: Brent (DCOILBRENTEU) beside WTI, the spread telling a seaborne supply
+  scare from a demand scare → awaiting the owner.
+- *process*: do trend crosses on the year-end close reverse more often than on
+  other month-ends? → awaiting the owner. Not the refused clearance bands: a
+  calendar question.
+- Its own book: SHY 40 · IEF 25 · TIP 15 · cash 20, on the high real yield.
+
+**GPT-6.3 Astra (shadow)**
+- *process*: a forecast was scored on a stale print → **confirmed useful**. The
+  network-less run scored three forecasts on the prints of 2026-12-11; SPY's,
+  due 2026-12-20, was counted right when the 2026-12-18 close put it on the
+  wrong side. Fixed the same day: a due forecast waits for a print after its
+  date (`forecasts.has_moved_past`). The three rows are re-scored at the next
+  stop of the agent.
+- *new_invariant*: asset managers cutting S&P futures while leveraged funds cut
+  their shorts → equities lag → **pending**, 7/19 at birth against a null of
+  0.52: leaning refuted.
+- *data*: Brent and WTI futures (BZ=F, CL=F, same day) beside the WTI spot,
+  which FRED posts about five days late → awaiting the owner. Brent is the
+  idea Opus had, found independently.
+- *process*: the decision line lists IEF "below trend" while sending the whole
+  book to it (IEF is under its 300-day line only, so still eligible) → awaiting
+  the owner. A real display ambiguity.
+- Its three forecasts are near copies of Gemini's (SPY 8 weeks, WTI under $85,
+  DGS2 over 4.65%), and it set no book of its own.
+
+**Forecasts due**
+
+| Worker | Forecast | Probability | Due | Came true |
+|---|---|---|---|---|
+| Gemini | SPY below its 150-day line | 60% | 2027-02-14 | |
+| Gemini | DGS2 still above 4.65% | 85% | 2027-01-31 | |
+| Gemini | WTI still below $85 | 75% | 2027-01-24 | |
+| Opus | CPI year on year below 3.8% | 70% | 2027-01-24 | |
+| Opus | SPY below its 150-day line | 65% | 2027-01-03 | |
+| Astra | SPY below its 150-day line | 63% | 2027-02-14 | |
+| Astra | WTI still below $85 | 76% | 2027-01-24 | |
+| Astra | DGS2 still above 4.65% | 81% | 2027-01-31 | |
+
+**Opinion (Claude, not counted):** Astra found the week's one defect that a
+measurement confirmed, and the clearest display flaw; its invariant and
+forecasts were weak. Opus was the most diverse (oil, positioning, a calendar
+test) at the lowest call count. Gemini repeated itself and overstated its
+evidence. On quality: Astra and Opus ahead, Gemini behind.
 
 ## Week of 2026-12-13
 
