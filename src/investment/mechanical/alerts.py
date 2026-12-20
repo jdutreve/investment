@@ -32,6 +32,11 @@ list; the ones below are those whose reason needs stating):
   appends every run. Added 2026-08-12, and the gap it closes is the oldest one
   here: the pair lived in a docstring, nothing read it, and the paragraph
   stating the rule had itself drifted two supersessions behind unnoticed.
+- **recession** — the Sahm rule at its threshold or above. The one alert about
+  the economy rather than the system: measured on 2026-12-20 as the reading that
+  sees a US recession first with the fewest false alarms
+  (docs/research/2026-12-20-recession-detectors). It changes nothing the stack
+  does; the owner asked to be told (2026-12-20).
 - **invariant contradiction** — two INTEGRATED invariants pulling opposite ways
   on one handle while both can be active. The one check here that is about the
   corpus rather than the stack; it lives here because this is where the digest
@@ -63,6 +68,7 @@ from investment.db.seed_data import INDICATOR_ASSET_CLASSES
 from investment.db.sqlite import InvestmentDB
 from investment.market.composites import COMPOSITES
 from investment.market_signal_cycle import DRIFT_EVENT
+from investment.mechanical.backtests import SAHM_RULE
 from investment.mechanical.invariants import check_contradictions
 from investment.mechanical.market_signal import (
     MA_WINDOWS,
@@ -99,6 +105,8 @@ WATCHED_INDICATOR_CLASSES: tuple[str, ...] = (*INDICATOR_ASSET_CLASSES, "GLOBAL_
 # Overdue at one and a half of its own periods: half-way into the period a
 # series skipped, so a monthly print is late at ~46 days and not at 32.
 MACRO_OVERDUE_PERIODS = 1.5
+# The Sahm rule's own threshold (Sahm, 2019), not a value fitted here.
+SAHM_THRESHOLD = 0.50
 # One monthly anchor missed. Longer than the cadence by design (35 > ~31), so a
 # normal month never trips it, but a skipped month always does.
 DECISION_STALE_DAYS = 35
@@ -509,6 +517,29 @@ async def rule_tradeoff_alert(db: InvestmentDB) -> Alert | None:
     )
 
 
+async def recession_alert(db: InvestmentDB, today: date | None = None) -> Alert | None:
+    """The Sahm rule's latest value knowable by `today`, when at or above
+    `SAHM_THRESHOLD`; silent below it."""
+    today = today or date.today()
+    rows = await db.query(
+        "SELECT ts, level FROM market_data WHERE ticker = :t AND level IS NOT NULL "
+        "AND ts <= :today ORDER BY ts DESC LIMIT 1",
+        t=SAHM_RULE,
+        today=today.isoformat(),
+    )
+    if not rows or float(rows[0]["level"]) < SAHM_THRESHOLD:
+        return None
+    return Alert(
+        level="warn",
+        code="sahm_recession",
+        message=(
+            f"Recession signal: unemployment's 3-month average is "
+            f"{float(rows[0]['level']):.2f} pt above its 12-month low (Sahm rule, "
+            f"threshold {SAHM_THRESHOLD:.2f}), print of {str(rows[0]['ts'])[:10]}."
+        ),
+    )
+
+
 async def invariant_contradiction_alert(db: InvestmentDB) -> Alert | None:
     """Pairs of INTEGRATED invariants that contradict — same handle, same
     metric, opposite direction, conditions that can be active together
@@ -553,6 +584,7 @@ async def collect_alerts(db: InvestmentDB, today: date | None = None) -> list[Al
         await macro_freshness_alert(db, today),
         await decision_freshness_alert(db, today),
         await rule_tradeoff_alert(db),
+        await recession_alert(db, today),
         await invariant_contradiction_alert(db),
     ]
     alerts = [a for a in found if a is not None]

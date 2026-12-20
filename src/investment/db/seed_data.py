@@ -1172,7 +1172,14 @@ MACRO_INDICATOR_FAMILIES: dict[str, tuple[str, ...]] = {
         "TOTBKCR",
         "TCMDODNS",
     ),
-    "inflation and growth": ("CPIAUCSL", "INDPRO", "UNRATE", "GROWTH_COMPOSITE", "GDP"),
+    "inflation and growth": (
+        "CPIAUCSL",
+        "INDPRO",
+        "UNRATE",
+        "sahm_rule",
+        "GROWTH_COMPOSITE",
+        "GDP",
+    ),
     "liquidity": (
         "WALCL",
         "WTREGEN",
@@ -1240,6 +1247,11 @@ DERIVED_SIGNALS: dict[str, str] = {
     # seaborne supply scare when it widens and a demand scare when both legs
     # fall together; that reading is the custom, not measured here.
     "brent_wti_spread": "BZ=F - CL=F  # Brent less WTI front-month futures, USD/bbl",
+    # THE SAHM RULE (owner, 2026-12-20): measured that day as the reading that
+    # sees a US recession first with the fewest false alarms
+    # (docs/research/2026-12-20-recession-detectors). At 0.50 or more,
+    # `alerts.recession_alert` tells the owner.
+    "sahm_rule": "avg3(UNRATE) - min of avg3(UNRATE) over the 12 prior prints  # pp",
     "real_rate": "irx - CPIAUCSL(yoy_pct)   # nominal SHORT rate minus inflation",
     # THE FED'S EXPECTED PATH (2026-11-13): what the 2-year yield prices above
     # the policy rate today, in percentage points. Customarily read as hikes
@@ -1336,6 +1348,8 @@ SIGNAL_ALIASES: dict[str, str] = {
     "brent": "BZ=F",
     "wti": "CL=F",
     "brent_wti": "brent_wti_spread",
+    # The Sahm rule (2026-12-20): see DERIVED_SIGNALS.
+    "sahm": "sahm_rule",
     # The market's 5-year real yield (2026-11-08): see the DFII5 row.
     "real_yield_5y": "DFII5",
     # Japan's 10-year government yield (2026-12-20): see the JGB10Y row.

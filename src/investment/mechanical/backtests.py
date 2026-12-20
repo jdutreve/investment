@@ -251,6 +251,7 @@ async def _materialize_real_rates(db: InvestmentDB, default_lookback_days: int) 
     written[GOLD_10Y_DEV_TICKER] = await _materialize_gold_10y_dev(db, default_lookback_days)
     written.update(await _materialize_metal_ratios(db, default_lookback_days))
     written[BRENT_WTI_SPREAD] = await _materialize_brent_wti_spread(db, default_lookback_days)
+    written[SAHM_RULE] = await _materialize_sahm_rule(db, default_lookback_days)
     written.update(await _materialize_fed_signals(db, default_lookback_days))
     return written
 
@@ -295,6 +296,33 @@ async def _materialize_brent_wti_spread(db: InvestmentDB, default_lookback_days:
     deriv = derivatives.compute_derivatives(spread, BRENT_WTI_SPREAD, default_lookback_days)
     rows = _ts_rows(BRENT_WTI_SPREAD, "MACRO", "USD", deriv)
     await db.replace_ts_series("market_data", BRENT_WTI_SPREAD, rows)
+    return len(rows)
+
+
+SAHM_RULE = "sahm_rule"
+
+
+def sahm_rule(unemployment: pd.Series) -> pd.Series:
+    """The Sahm rule, percentage points: the 3-print average of the unemployment
+    rate less the lowest such average of the 12 prints before it (db/seed_data.py
+    DERIVED_SIGNALS). On UNRATE's prints as first published, each dated the day
+    it was (ADR-003), so a value is what a reader could compute that day.
+    Counted in prints, not days: one print a month."""
+    rate = unemployment.sort_index()
+    average = rate.rolling(3, min_periods=3).mean()
+    low = average.shift(1).rolling(12, min_periods=12).min()
+    # Rounded so a rate exactly 0.50 above its low reads 0.50, not 0.4999…:
+    # the alert compares it with its threshold.
+    return (average - low).dropna().round(6)
+
+
+async def _materialize_sahm_rule(db: InvestmentDB, default_lookback_days: int) -> int:
+    rule = sahm_rule(await ratios.load_price(db, "UNRATE"))
+    if rule.empty:
+        return 0
+    deriv = derivatives.compute_derivatives(rule, SAHM_RULE, default_lookback_days)
+    rows = _ts_rows(SAHM_RULE, "MACRO", "USD", deriv)
+    await db.replace_ts_series("market_data", SAHM_RULE, rows)
     return len(rows)
 
 

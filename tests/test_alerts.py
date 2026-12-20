@@ -16,12 +16,14 @@ from collections.abc import AsyncIterator
 from datetime import date, timedelta
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from investment import market_signal_cycle as MSC
 from investment.db.sqlite import InvestmentDB
 from investment.mechanical import alerts as A
 from investment.mechanical import market_signal as MS
+from investment.mechanical.backtests import SAHM_RULE, sahm_rule
 from investment.mechanical.market_signal import (
     CREDIT_SPREAD,
     STACK_PORTFOLIO_ID,
@@ -631,3 +633,46 @@ async def test_a_restated_reference_note_carries_its_tag_once(db: InvestmentDB) 
         await _force_uncertified(db, "inv-note", "reference knowledge", status="reference")
     trace = (await db.query("SELECT trace FROM invariant WHERE id = 'inv-note'"))[0]["trace"]
     assert trace.count("[NOT CERTIFIED: reference knowledge]") == 1
+
+
+def test_the_sahm_rule_is_the_three_print_average_above_its_prior_twelve_month_low() -> None:
+    """Sahm (2019): the 3-month average of the unemployment rate less the lowest
+    3-month average of the 12 months before it. Flat at 4.0 for 14 prints, then
+    4.5, 4.5, 4.5: the average reaches 4.5 on the third, 0.50 above its low."""
+    rates = [4.0] * 14 + [4.5, 4.5, 4.5]
+    stamps = pd.date_range("2024-01-05", periods=len(rates), freq="MS") + pd.Timedelta(days=4)
+    rule = sahm_rule(pd.Series(rates, index=stamps))
+    assert rule.index[0] == stamps[14]  # 3 prints to average, 12 averages before it
+    assert list(rule.round(2)) == [0.17, 0.33, 0.5]
+
+
+async def _sahm(db: InvestmentDB, ts: date, level: float) -> None:
+    await db.append_ts_batch(
+        "market_data",
+        [
+            {
+                "ts": ts.isoformat(),
+                "ticker": SAHM_RULE,
+                "asset_class": "MACRO",
+                "currency": "USD",
+                "level": level,
+            }
+        ],
+    )
+
+
+async def test_the_recession_alert_fires_at_the_sahm_threshold_and_not_below(
+    db: InvestmentDB,
+) -> None:
+    await _sahm(db, TODAY - timedelta(days=30), 0.49)
+    assert await A.recession_alert(db, TODAY) is None
+    await _sahm(db, TODAY, 0.50)
+    alert = await A.recession_alert(db, TODAY)
+    assert alert is not None and alert.code == "sahm_recession" and alert.level == "warn"
+    assert "0.50 pt above its 12-month low" in alert.message
+    assert alert in await A.collect_alerts(db, TODAY)
+
+
+async def test_the_recession_alert_reads_only_a_print_knowable_today(db: InvestmentDB) -> None:
+    await _sahm(db, TODAY + timedelta(days=5), 0.80)
+    assert await A.recession_alert(db, TODAY) is None
