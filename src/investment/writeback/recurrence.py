@@ -227,6 +227,8 @@ async def import_run_innovations(
 # The owner applied a system idea (docs/IMPROVEMENTS.md I-65). Journalled, so
 # the date the measurement starts from is a fact rather than a recollection.
 APPLIED_EVENT = "InnovationAppliedEvent"
+# What UC8's writeback appends for each innovation it handles, a merge included.
+INNOVATION_EVENT = "InnovationEvent"
 APPLIED_SOURCE = "owner"
 
 

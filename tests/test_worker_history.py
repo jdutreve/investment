@@ -116,6 +116,17 @@ def test_every_fate_is_said_in_words() -> None:
     assert idea_fate({"type": "new_invariant", "invariant_status": None}).startswith(
         "no invariant was created"
     )
+    merged = idea_fate(
+        {
+            "type": "new_invariant",
+            "invariant_status": None,
+            "merged_into": "inv-first",
+            "merged_record": (4, 2),
+        }
+    )
+    assert merged == (
+        "not filed: the same idea as inv-first, which keeps its record (4 confirmed, 2 refuted)"
+    )
     assert (
         idea_fate(
             {
@@ -135,7 +146,7 @@ def test_every_fate_is_said_in_words() -> None:
             "infirmations": 1,
         }
     )
-    assert "held on only 1 decided moment(s)" in rare and "broader condition" in rare
+    assert "held on only 1 decided moment(s)" in rare and "other thresholds is merged" in rare
     # The owner's decision wins over the strategy status, or a refused rule
     # revision keeps reading "strategy proposed" (2026-12-06, the haven band).
     refused = idea_fate(

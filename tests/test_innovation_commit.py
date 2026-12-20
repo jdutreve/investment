@@ -629,3 +629,47 @@ async def test_a_raw_ticker_in_a_condition_is_born_under_its_alias(db: Investmen
     )
     row = (await db.query("SELECT condition FROM invariant WHERE id='inv-vix'"))[0]
     assert [p["signal"] for p in json.loads(row["condition"])] == ["vix", "credit_spread"]
+
+
+async def test_a_threshold_variant_is_merged_into_the_first_record_of_its_idea(
+    db: InvestmentDB,
+) -> None:
+    """Owner, 2026-12-20: one idea, one record. The same predicates and effect
+    at another threshold (`<=` reads as `<`) are not born; a different side or
+    a different effect still is."""
+    await db.command(
+        "INSERT INTO invariant (id, title, description, source, status, condition, effect, "
+        "weight_initial, floor_weight, weight_effective, embedding, trace, created_at, updated_at) "
+        "VALUES ('inv-first', 't', 'd', 'agent-discovery', 'proposed', :cond, :eff, 0.5, 0.2, "
+        "0.5, :emb, 'tr', '2026-12-06', '2026-12-06')",
+        cond=json.dumps(_CONDITION),
+        eff=json.dumps(_EFFECT),
+        emb=to_blob(np.ones(4, dtype=np.float32)),
+    )
+
+    def _with(
+        condition: list[dict[str, object]], effect: dict[str, str], i: str
+    ) -> ImprovementProposal:
+        return _innovation(f"variant {i}").model_copy(
+            update={"spec": {"id": f"inv-{i}", "condition": condition, "effect": effect}}
+        )
+
+    looser = [{"signal": "real_yield", "feature": "level", "op": "<=", "value": 0.5}]
+    other_side = [{"signal": "real_yield", "feature": "level", "op": ">", "value": 0.5}]
+    other_effect = {**_EFFECT, "direction": "underperform"}
+    result = PostPlannerResult(
+        innovations=[
+            _with(looser, _EFFECT, "looser"),
+            _with(other_side, _EFFECT, "side"),
+            _with(looser, other_effect, "effect"),
+        ]
+    )
+    n = await commit_innovations(db, result, today=date(2026, 12, 20), embedder=_StubEmbedder())
+    assert n == 2
+    ids = {row["id"] for row in await db.query("SELECT id FROM invariant")}
+    assert ids == {"inv-first", "inv-side", "inv-effect"}
+    (merge,) = await db.query(
+        "SELECT json_extract(payload, '$.merged_into') AS m FROM event_log "
+        "WHERE type='InnovationEvent' AND json_extract(payload, '$.title') = 'variant looser'"
+    )
+    assert merge["m"] == "inv-first"

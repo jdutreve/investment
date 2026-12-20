@@ -80,9 +80,10 @@ from investment.writeback.knowledge import (
     InvariantCorpus,
     author_band,
     find_duplicate,
+    find_variant,
     load_invariant_corpus,
 )
-from investment.writeback.recurrence import record_innovation
+from investment.writeback.recurrence import INNOVATION_EVENT, record_innovation
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,6 @@ MARKET_SIGNAL_EVENT = "MarketSignalDecisionEvent"
 EVALUATION_EVENT = "EvaluationEvent"
 SCENARIO_EVENT = "ScenarioEvent"
 INNOVATION_HANDLED_EVENT = "InnovationHandledEvent"
-INNOVATION_EVENT = "InnovationEvent"
 # A rule revision that named testable knobs, measured over the full 35y on the
 # spot (`mechanical/rule_revision.py`). Its own event type because it is a
 # VERDICT, not a proposal: the InnovationEvent above says what was asked, this
@@ -1269,7 +1269,7 @@ async def _commit_invariant_innovation(
     title, description = proposal.title, proposal.rationale
     vector = embedder.encode([invariant_embedding_input(title, description)])[0]
 
-    match = find_duplicate(condition, effect, corpus)
+    match = find_duplicate(condition, effect, corpus) or find_variant(condition, effect, corpus)
     if match is not None:
         async with db.transaction():
             await db.append_event(

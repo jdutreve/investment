@@ -616,7 +616,8 @@ async def _seed_market_data(
         transformed[ticker] = transformed_level
 
         deriv = derivatives.compute_derivatives(transformed_level, ticker, default_lookback)
-        persist_start = target_start if source == "fred" else None
+        # The two macro sources reach further back than the backfill floor.
+        persist_start = target_start if source in ("fred", "mof") else None
         asset_class, currency = str(ticker_row["asset_class"]), str(ticker_row["currency"])
         rows = derivatives.market_data_rows(ticker, asset_class, currency, deriv, persist_start)
         replaced = await _write_series_authoritatively(db, ticker, rows)

@@ -3,10 +3,10 @@
 Owner, 2026-12-06: "keep a competition notebook between these two Workers, to
 refine their respective relevance. The measurement will decide."
 
-**Production:** `google/gemini-4-neon` (the `.env`'s `WORKER_MODEL`, owner
-decision 2026-11-29). **Shadows:** `anthropic/claude-opus-5.5`, and from
-2026-12-20 `openai/gpt-6.3-astra` (owner: "redo the Worker with gpt-6.3-astra
-and compare it with the other two").
+**Production:** `openai/gpt-6.3-astra` from 2026-12-20 (the `.env`'s
+`WORKER_MODEL`; owner, after the week's three-way comparison: "keep Astra in
+production"), `google/gemini-4-neon` before it (owner decision 2026-11-29).
+**Shadows:** `anthropic/claude-opus-5.5`, and Gemini from 2026-12-27.
 
 ## The protocol
 
@@ -68,7 +68,10 @@ next stop of the agent.
   rationale announced 25 quarters; the engine found 10 decided moments.
 - *new_invariant* `inv-01MA98M4YANTB8885YGN3V2TT4`: DFII5 ≥ 1.5% and rising →
   bonds lag → **pending**, 6/9. Its third DFII5 claim in three weeks (2026-12-06,
-  2026-12-13), each a looser variant: no diversity. It announced 33 quarters.
+  2026-12-13), each looser — as its context invited: "a broader condition on the
+  same idea would be judged sooner". Our defect, not its; the invitation is gone
+  and a threshold variant is now merged into the idea's first record (owner,
+  2026-12-20, `knowledge.find_variant`). It announced 33 quarters.
 - *data*: 10-year breakevens (T10YIE), German and Japanese 10-year yields →
   the owner took **the Japanese yield only** ("Germany is not big enough");
   the breakevens and the Bund are refused. Pending its implementation.
@@ -123,7 +126,8 @@ next stop of the agent.
 measurement confirmed, and the clearest display flaw; its invariant and
 forecasts were weak. Opus was the most diverse (oil, positioning, a calendar
 test) at the lowest call count. Gemini repeated itself and overstated its
-evidence. On quality: Astra and Opus ahead, Gemini behind.
+evidence, its repetition being one our context asked for. On quality: Astra
+and Opus ahead, Gemini behind.
 
 ## Week of 2026-12-13
 

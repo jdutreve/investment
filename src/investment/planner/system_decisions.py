@@ -242,6 +242,17 @@ DECISIONS: tuple[SystemDecision, ...] = (
             "from the latest close."
         ),
     ),
+    SystemDecision(
+        decided_on=date(2026, 12, 20),
+        innovation_ids=("inn-01MA98M4YV4D09NC9DXRF70PQD",),
+        outcome="applied",
+        idea="foreign yields and US breakevens",
+        reason=(
+            "the Japanese 10-year yield only, daily from Japan's Ministry of Finance (JGB10Y, "
+            "signal jgb_10y); the Bund and the breakevens (T10YIE) are refused: Germany is not "
+            "big enough to move Treasuries."
+        ),
+    ),
 )
 
 

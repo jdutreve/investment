@@ -552,3 +552,20 @@ def test_every_fetched_source_is_one_the_fetcher_dispatches() -> None:
     assert sources <= fetcher.FETCHED_SOURCES
     cftc = [t for t in ALLOWED_TICKERS if t["source"] == "cftc"]
     assert cftc and all(t.get("contract") and t["traders"] in fetcher.CFTC_TRADERS for t in cftc)
+
+
+def test_the_mof_jgb_file_is_read_by_tenor_and_dated_by_its_lag() -> None:
+    """Japan's Ministry of Finance file (2026-12-20): a title line, the header,
+    `-` for a tenor not yet issued, and notes at the end that are not rows."""
+    text = (
+        "Interest Rate,,,(Unit : %)\n"
+        "Date,1Y,10Y,40Y\n"
+        "1986/7/5,4.1,-,-\n"
+        "2024/8/9,0.1,0.974,2.3\n"
+        "2024/8/12,0.1,0.781,2.2\n"
+        ",,,\n"
+        '"  note in Japanese",,,\n'
+    )
+    series = fetcher.parse_mof_jgb_csv(text, "10Y", 7)
+    assert list(series.index) == [pd.Timestamp("2024-08-16"), pd.Timestamp("2024-08-19")]
+    assert list(series) == [0.974, 0.781]

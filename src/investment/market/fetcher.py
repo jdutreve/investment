@@ -32,8 +32,9 @@ FRED_TIMEOUT_SECONDS = 30.0
 
 # THE SOURCES A SERIES IS FETCHED FROM, read by the seed and the catch-up alike.
 # Both named ('yahoo', 'fred') — the only two there were — until the CFTC arrived
-# (CLAUDE.md "when a second one arrives"). Composites are computed, never fetched.
-FETCHED_SOURCES = frozenset({"yahoo", "fred", "cftc"})
+# (CLAUDE.md "when a second one arrives"); Japan's Ministry of Finance since
+# 2026-12-20. Composites are computed, never fetched.
+FETCHED_SOURCES = frozenset({"yahoo", "fred", "cftc", "mof"})
 
 # THE CFTC'S COMMITMENTS OF TRADERS (owner, 2026-11-19, the Worker's own
 # proposal), through the CFTC's public API. Positions are as of Tuesday and
@@ -468,6 +469,63 @@ async def fetch_cftc_series(
     return await _with_retry(_call, label=label, attempts=attempts)
 
 
+# -- Japan's Ministry of Finance (JGB yields) -------------------------------
+
+# THE JAPANESE 10-YEAR YIELD (owner, 2026-12-20, the Worker's proposal of the
+# same day, "Japan only": the Bund is not big enough). The ministry's own daily
+# benchmark yields, 1974 to the day before: a history file closed at the end of
+# last month, and this month's file. FRED's only Japanese 10-year series is the
+# OECD's MONTHLY average, published 36 to 100 days after its month (measured on
+# 43 ALFRED vintages, 2023-2026) — too late for the weekly reading it is for.
+MOF_JGB_URLS = (
+    "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/historical/jgbcme_all.csv",
+    "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcme.csv",
+)
+MOF_TIMEOUT_SECONDS = 60.0
+
+
+def parse_mof_jgb_csv(text: str, tenor: str, lag_days: int) -> pd.Series:
+    """One tenor's yield (`10Y`), dated `lag_days` after its session and
+    clamped at today, as `parse_fred_current` dates a series with no vintages.
+
+    The file opens with a title line, then the header (`Date,1Y,...,40Y`);
+    a missing value is `-`, and it ends on notes in Japanese, skipped as rows
+    that do not start with a date."""
+    today = date.today()
+    lines = text.splitlines()
+    header = next(i for i, line in enumerate(lines) if line.startswith("Date,"))
+    column = lines[header].split(",").index(tenor)
+    rows: dict[date, float] = {}
+    for line in lines[header + 1 :]:
+        fields = line.split(",")
+        try:
+            year, month, day = (int(x) for x in fields[0].split("/"))
+        except ValueError:
+            continue
+        if len(fields) <= column or fields[column] in ("", "-"):
+            continue
+        knowable = date(year, month, day) + timedelta(days=lag_days)
+        rows[min(knowable, today)] = float(fields[column])
+    return _series_from_date_map(rows)
+
+
+async def fetch_mof_jgb(tenor: str, lag_days: int, *, attempts: int = RETRY_ATTEMPTS) -> pd.Series:
+    """Both files, the current month's last so its rows win."""
+
+    async def _call() -> str:
+        timeout = aiohttp.ClientTimeout(total=MOF_TIMEOUT_SECONDS)
+        texts = []
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            for url in MOF_JGB_URLS:
+                async with session.get(url) as resp:
+                    resp.raise_for_status()
+                    texts.append((await resp.read()).decode("latin-1"))
+        return "\n".join(texts)
+
+    text = await _with_retry(_call, label=f"mof:jgb:{tenor}", attempts=attempts)
+    return parse_mof_jgb_csv(text, tenor, lag_days)
+
+
 # -- LBMA (gold) -----------------------------------------------------------
 
 
@@ -536,6 +594,9 @@ async def fetch_raw_series(
         )
     if source == "lbma":
         return await fetch_lbma_gold_daily(attempts=attempts)
+    if source == "mof":
+        lag_days = int(ticker_row.get("availability_lag_days") or 0)
+        return await fetch_mof_jgb(str(ticker_row["tenor"]), lag_days, attempts=attempts)
     if source == "cftc":
         return await fetch_cftc_series(
             str(ticker_row["contract"]), str(ticker_row["traders"]), start, attempts=attempts

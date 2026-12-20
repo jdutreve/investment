@@ -1145,9 +1145,9 @@ function BreadthCard({ breadth }: { breadth: TrendBreadth }) {
         {Object.entries(breadth.markets).map(([ticker, name]) => {
           const state = trendState(breadth.moved[ticker] ?? 0);
           return (
-            <span key={ticker} title={`${name}: ${state.word}`}>
+            <span key={ticker} title={`${name} (${ticker}): ${state.word}`}>
               <span className={`swatch dot tone-bg-${state.tone}`} />
-              {name}
+              {name} <span className="muted">{ticker}</span>
             </span>
           );
         })}

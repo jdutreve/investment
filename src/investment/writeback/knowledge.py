@@ -559,7 +559,11 @@ async def load_invariant_corpus(db: InvestmentDB) -> InvariantCorpus:
     """The corpus as of now. Shared by the curator's writeback and UC8's
     innovation commit, so both dedup against the same claims. Reference
     knowledge (no effect) is left out: it has no structure to be identical to."""
-    rows = await db.query("SELECT id, condition, effect FROM invariant WHERE effect IS NOT NULL")
+    # Oldest first: `find_variant` returns the first record of an idea.
+    rows = await db.query(
+        "SELECT id, condition, effect FROM invariant WHERE effect IS NOT NULL "
+        "ORDER BY created_at, id"
+    )
     return InvariantCorpus(
         entries=[
             _Existing(
@@ -602,6 +606,47 @@ def find_duplicate(
             logger.info("dedup: merged into %s (identical structure)", existing.id)
             return existing.id
     return None
+
+
+def find_variant(
+    condition: list[dict[str, Any]],
+    effect: dict[str, Any] | None,
+    corpus: InvariantCorpus,
+) -> str | None:
+    """The id of the OLDEST invariant this one is a threshold variant of, or
+    None: the same effect, and the same predicates up to their values (`>` and
+    `>=` read as one side, `<` and `<=` as the other).
+
+    ONE IDEA, ONE RECORD (owner, 2026-12-20). Read on the Worker's path only
+    (writeback `_commit_invariant_innovation`). Its context invited a broader
+    condition for a claim too rare to judge, and it obliged: three DFII5 claims
+    in three weeks, each looser, on largely the same dates. Re-filing an idea at
+    new thresholds until one passes is drawing again on one hypothesis, and the
+    verdict's 5% holds per record, not per idea. The variant is not born; the
+    first record stands.
+
+    Not `find_duplicate`'s rule, and it deletes nothing: the curator keeps
+    every definition a book states (owner, 2026-10-04), and so does the corpus."""
+    if effect is None or not condition:
+        return None
+    key = sorted(map(_variant_key, condition))
+    for existing in corpus.entries:
+        known = existing.effect
+        if not isinstance(known, dict):
+            continue
+        same_effect = {k: effect.get(k) for k in _EFFECT_FIELDS} == {
+            k: known.get(k) for k in _EFFECT_FIELDS
+        }
+        if same_effect and sorted(map(_variant_key, existing.condition)) == key:
+            logger.info("variant: merged into %s (same idea, other thresholds)", existing.id)
+            return existing.id
+    return None
+
+
+def _variant_key(predicate: dict[str, Any]) -> tuple[str, str, str]:
+    side = {">": "above", ">=": "above", "<": "below", "<=": "below"}
+    op = str(predicate.get("op"))
+    return (str(predicate.get("signal")), str(predicate.get("feature")), side.get(op, op))
 
 
 async def _mark_cited(tx: InvestmentDB, passage_id: str, invariant_id: str) -> None:

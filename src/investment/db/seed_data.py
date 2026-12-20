@@ -491,6 +491,23 @@ ALLOWED_TICKERS: list[dict[str, object]] = [
         "transform": "none",
         "availability_lag_days": 5,
     },
+    # THE JAPANESE 10-YEAR YIELD (owner, 2026-12-20, "Japan only": the Worker
+    # proposed it with the Bund and US breakevens). Japan is the largest foreign
+    # holder of Treasuries, and the Bank of Japan's hikes pull its savers' money
+    # home: the spillover the stack's IEF book cannot see in US prices alone.
+    # The Ministry of Finance's daily benchmark (market/fetcher.py
+    # `fetch_mof_jgb`). A session is posted the next business day, a Friday's on
+    # Monday; 7 days covers the Golden Week and New Year closures, and the
+    # live tail is clamped at the fetch date, so only history is dated late.
+    {
+        "ticker": "JGB10Y",
+        "asset_class": "MACRO",
+        "currency": "JPY",
+        "source": "mof",
+        "tenor": "10Y",
+        "transform": "none",
+        "availability_lag_days": 7,
+    },
     # THE DOLLAR AND THE FED'S EXPECTED PATH (owner, 2026-11-13: "yes, add them
     # and run the study", after reading a newsletter's macro panel against what
     # the tape already held). The tape carried two exchange rates, feeding
@@ -1124,6 +1141,7 @@ MACRO_INDICATOR_FAMILIES: dict[str, tuple[str, ...]] = {
         "DFII5",
         "real_yield_10y",
         "real_rate",
+        "JGB10Y",
     ),
     "credit and debt": (
         "BAA10Y",
@@ -1289,6 +1307,8 @@ SIGNAL_ALIASES: dict[str, str] = {
     "oil": "DCOILWTICO",
     # The market's 5-year real yield (2026-11-08): see the DFII5 row.
     "real_yield_5y": "DFII5",
+    # Japan's 10-year government yield (2026-12-20): see the JGB10Y row.
+    "jgb_10y": "JGB10Y",
     # The metals' comparators (2026-11-08): see DERIVED_SIGNALS.
     "gold_silver": "gold_silver_ratio",
     "copper_gold": "copper_gold_ratio",

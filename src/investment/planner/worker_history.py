@@ -32,7 +32,7 @@ from investment.db.sqlite import InvestmentDB
 from investment.mechanical.invariants import READING_MIN_DECIDED
 from investment.planner.system_decisions import decision_for
 from investment.worker.result import PROPOSAL_HEADING, journalled_sections
-from investment.writeback.recurrence import APPLIED_EVENT
+from investment.writeback.recurrence import APPLIED_EVENT, INNOVATION_EVENT
 
 WORKER_READING_EVENT = "WorkerReadingEvent"
 
@@ -99,15 +99,33 @@ async def load_recent_ideas(db: InvestmentDB, today: date) -> list[dict[str, Any
         "  (SELECT status FROM strategy s WHERE s.title = i.title "
         "   AND s.source = 'agent-discovery' ORDER BY s.created_at DESC LIMIT 1) "
         "  AS strategy_status, "
-        "  MAX(i.source_id) AS became "
+        "  MAX(i.source_id) AS became, "
+        "  (SELECT json_extract(e.payload, '$.merged_into') FROM event_log e "
+        "   WHERE e.type = :innovation_event "
+        "   AND json_extract(e.payload, '$.title') = i.title "
+        "   AND json_extract(e.payload, '$.merged_into') IS NOT NULL "
+        "   ORDER BY e.id DESC LIMIT 1) AS merged_into "
         "FROM innovation i "
         "WHERE i.date <= :today AND i.date >= :since AND substr(i.created_at, 1, 10) <= :today "
         "GROUP BY i.title ORDER BY MAX(i.date) DESC LIMIT :cap",
         today=today.isoformat(),
         since=(today - timedelta(days=IDEAS_LOOKBACK_DAYS)).isoformat(),
         cap=IDEAS_CAP,
+        innovation_event=INNOVATION_EVENT,
     )
-    return [dict(row) for row in rows]
+    ideas = [dict(row) for row in rows]
+    for idea in ideas:
+        if idea.get("merged_into"):
+            record = await db.query(
+                "SELECT confirmation_count, infirmation_count FROM invariant WHERE id = :id",
+                id=idea["merged_into"],
+            )
+            if record:
+                idea["merged_record"] = (
+                    record[0]["confirmation_count"] or 0,
+                    record[0]["infirmation_count"] or 0,
+                )
+    return ideas
 
 
 def idea_fate(idea: dict[str, Any]) -> str:
@@ -129,7 +147,14 @@ def idea_fate(idea: dict[str, Any]) -> str:
     if kind == "new_invariant":
         status = idea.get("invariant_status")
         if status is None:
-            return "no invariant was created from it: a duplicate of one in the corpus, or refused"
+            merged = idea.get("merged_into")
+            if merged:
+                confirmed, refuted = idea.get("merged_record") or (0, 0)
+                return (
+                    f"not filed: the same idea as {merged}, which keeps its record "
+                    f"({confirmed} confirmed, {refuted} refuted)"
+                )
+            return "no invariant was created from it: refused"
         if status == "reference":
             return f"became a REFERENCE NOTE, never measured: {_why_not_measured(idea)}"
         confirmed, refuted = idea.get("confirmations") or 0, idea.get("infirmations") or 0
@@ -139,12 +164,15 @@ def idea_fate(idea: dict[str, Any]) -> str:
         # TOO RARE TO EVER BE JUDGED, said once it is known (2026-12-06): the
         # real-yield claim's condition held on ONE decided moment in 23 years, so
         # it will read "insufficient evidence" for decades. Information, never a
-        # bar — the Worker stays free to file a narrow claim, now knowing the cost.
+        # bar. It ended with an invitation to file "a broader condition on the
+        # same idea", which the Worker took three weeks running; the same idea at
+        # other thresholds is now merged into its first record (owner,
+        # 2026-12-20, knowledge `find_variant`), and the sentence says so.
         if confirmed + refuted < READING_MIN_DECIDED:
             fate += (
                 f" — its condition held on only {confirmed + refuted} decided moment(s) of the "
-                f"history, and nothing is read below {READING_MIN_DECIDED}: as written it stays "
-                "unjudged for years. A broader condition on the same idea would be judged"
+                f"history, and nothing is read below {READING_MIN_DECIDED}: it stays unjudged "
+                "for years. The same idea at other thresholds is merged into this record"
             )
         return fate
     if kind in ("new_strategy", "strategy_revision"):
