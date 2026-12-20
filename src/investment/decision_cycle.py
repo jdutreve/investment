@@ -46,7 +46,7 @@ from pydantic_ai import Agent
 from investment.db.sqlite import InvestmentDB
 from investment.mechanical.forecasts import describe_record, history_for, record_forecasts
 from investment.mechanical.gates import Caps
-from investment.mechanical.market_signal import MA_WINDOWS, describe_rule
+from investment.mechanical.market_signal import MA_WINDOWS, describe_rule, redirected_sleeves
 from investment.mechanical.research_findings import describe_findings
 from investment.mechanical.rule_revision import describe_measured
 from investment.mechanical.worker_book import BOOK_EVENT, describe_book, record_book
@@ -275,7 +275,7 @@ def _market_signal_lines(
             f"    now {round_for_model(level)} (speed {round_for_model(now.get('speed'))}, "
             f"accel {round_for_model(now.get('acceleration'))}) as of {now.get('ts')}{drift}"
         )
-    below = overlay.get("below_trend") or []
+    below = redirected_sleeves(overlay)
     # The window comes off the DECISION's own payload (`trend_overlay.window_days`,
     # stamped by `market_signal_cycle.build_market_context`), never typed here:
     # this line said "200d" for a day after the window moved to 300, so the

@@ -20,6 +20,7 @@ from investment.mechanical.market_signal import (
     build_targets,
     classify_regime,
     flip_points,
+    redirected_sleeves,
 )
 
 # The book keys are deliberately verbose (ADR-007 third addendum: the Worker is
@@ -1039,3 +1040,15 @@ def test_a_line_not_yet_warmed_up_has_no_flip_point() -> None:
     moves = flip_points({"SPY": pd.Series(100.0, index=days)}, ["SPY"])["SPY"]
     assert moves[0] == pytest.approx(0.0)
     assert moves[-1] is None
+
+
+def test_a_journalled_haven_below_one_line_is_not_listed_as_redirected() -> None:
+    """2026-12-01's row listed IEF "below trend" while the book went to it."""
+    half_out = {
+        "below_trend": ["SPY", "IEF"],
+        "sleeves": {"SPY": {"share": 1.0}, "IEF": {"share": 0.5}},
+    }
+    assert redirected_sleeves(half_out) == ["SPY"]
+    fully_out = {"below_trend": ["IEF"], "sleeves": {"IEF": {"share": 1.0}}}
+    assert redirected_sleeves(fully_out) == ["IEF"]
+    assert redirected_sleeves({}) == []

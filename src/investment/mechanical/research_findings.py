@@ -842,6 +842,27 @@ FINDINGS: tuple[Finding, ...] = (
         record="src/investment/db/seed_data.py",
     ),
     Finding(
+        measured_on=date(2026, 12, 20),
+        about="rule",
+        question=(
+            "Do trend crosses read on the year-end close, a thin session distorted by window "
+            "dressing, reverse at the next decision more often than crosses on other "
+            "month-ends?"
+        ),
+        answer="no",
+        evidence=(
+            "1993-11 to 2026-07, the live rule: a year-end cross reversed at the next decision "
+            "25.6% of 43 times, other closes 24.9% of 373, +0.6 point [90%: -11.1, +13.7]; "
+            "1993-2009 -8.3 points, 2010-2026 +7.1, neither excluding zero. Quarter-ends -1.6 "
+            "points [-10.7, +8.9]."
+        ),
+        consequence=(
+            "The January order is read on December's last close like every other order. Do "
+            "not propose skipping, delaying or confirming the year-end decision."
+        ),
+        record="docs/V1_STRATEGY.md",
+    ),
+    Finding(
         measured_on=date(2026, 12, 6),
         about="rule",
         question=(

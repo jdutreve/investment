@@ -1903,3 +1903,29 @@ of capital a year. A is worse before 2009. B is the only variant not worse: it
 trades a little less and gains a little after 2009, but its whole-window gain
 is inside the noise and the first half leans the other way. The rule stays as
 it is (simplicity breaks a measured tie).
+
+## Trend crosses read on the year-end close (2026-12-20, `2026-12-20-year-end-crosses`)
+
+The Opus 5.5 shadow Worker's proposal: the January order reads December's last
+close, a thin session distorted by bank window dressing, tax trades and repo
+pressure; do crosses read on it reverse at the next decision more often than
+crosses read on other month-ends? Not the clearance band refused on
+2026-12-06, which asked whether a hairline cross pays on average.
+
+Protocol, written before any figure: the live rule over 1993-11..2026-07,
+monthly; a cross is a change of an overlay-checked instrument's share from one
+decision to the next, a reversal its return to the earlier share at the
+following decision; year-end crosses (January decisions) against all others,
+90% interval from 10,000 resamples of years; a rule revision only if the
+difference is above zero, interval included, on the whole window and both
+halves. Run once.
+
+    window      year-end          other closes      difference [90%]
+    1993-2026   25.6% of 43       24.9% of 373      +0.6pt [-11.1, +13.7]
+    1993-2009   16.7% of 18       25.0% of 176      -8.3pt [-23.0, +12.7]
+    2010-2026   32.0% of 25       24.9% of 197      +7.1pt [-9.3, +24.9]
+
+Quarter-ends (April, July, October decisions) against the rest: -1.6pt
+[-10.7, +8.9]. **No.** A year-end cross reverses as often as any other: about
+one in four. The two halves point opposite ways and neither excludes zero. The
+January order is read on the year-end close like every other.

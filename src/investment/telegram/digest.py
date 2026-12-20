@@ -59,6 +59,7 @@ from investment.mechanical.market_signal import (
     coming_decision,
     flip_points,
     load_series,
+    redirected_sleeves,
 )
 from investment.mechanical.metals import Cycle, Metals, load_metals
 from investment.mechanical.trend_breadth import ALERT_SHARE as TREND_BREADTH_ALERT
@@ -377,7 +378,7 @@ def _market_signal_block(
             f" (knowable {read.get('knowable_at', '?')})"
         )
     overlay = decision.get("trend_overlay") or {}
-    below = overlay.get("below_trend") or []
+    below = redirected_sleeves(overlay)
     # The window off the decision's OWN payload, like every other number in this
     # block: a hand-typed "200d" outlived the window itself by a day. Falls back
     # to the live constant for payloads written before the field existed.

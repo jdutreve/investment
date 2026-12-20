@@ -31,7 +31,7 @@ from typing import Any
 
 from investment.db.seed_data import BENCHMARK_PORTFOLIOS
 from investment.market.liquidity import PROXY_DESCRIPTION, STATE_READINGS
-from investment.mechanical.market_signal import MA_WINDOWS, STACK_PORTFOLIO_ID
+from investment.mechanical.market_signal import MA_WINDOWS, STACK_PORTFOLIO_ID, redirected_sleeves
 from investment.telegram.digest import (
     DigestInputs,
     book_label,
@@ -354,7 +354,7 @@ def _market_signal_section(
             "above.</font></p>"
         )
     overlay = decision.get("trend_overlay") or {}
-    below = overlay.get("below_trend") or []
+    below = redirected_sleeves(overlay)
     windows = overlay.get("windows_days") or list(MA_WINDOWS)
     window_text = "/".join(str(w) for w in windows)
     overlay_line = (

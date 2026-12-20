@@ -621,6 +621,27 @@ ALLOWED_TICKERS: list[dict[str, object]] = [
         "transform": "none",
         "availability_lag_days": 10,
     },
+    # SAME-DAY CRUDE (owner, 2026-12-20, the shadow Workers' proposal): FRED
+    # posts the WTI spot about five days late (DCOILWTICO above), so the Gulf
+    # tanker attacks of 2026-12-17 were not yet in it on 2026-12-20. Brent, the
+    # seaborne benchmark Hormuz moves, and WTI, both front-month futures with a
+    # close knowable the day it is made: Brent from 2007-07, WTI from 2000-08.
+    # MACRO like the spot: CL=F printed NEGATIVE on 2020-04-20, so its speed is
+    # a difference in dollars, never a percentage.
+    {
+        "ticker": "BZ=F",
+        "asset_class": "MACRO",
+        "currency": "USD",
+        "source": "yahoo",
+        "transform": "none",
+    },
+    {
+        "ticker": "CL=F",
+        "asset_class": "MACRO",
+        "currency": "USD",
+        "source": "yahoo",
+        "transform": "none",
+    },
     # POSITIONING (owner, 2026-11-19 — the Worker's proposal of that day, to test
     # its crowding and forced-liquidation readings against positions rather than
     # infer them from prices). The CFTC's Commitments of Traders: a group's net
@@ -1164,7 +1185,7 @@ MACRO_INDICATOR_FAMILIES: dict[str, tuple[str, ...]] = {
         "m2_accel_12m",
     ),
     "the dollar": ("DX-Y.NYB",),
-    "energy": ("DCOILWTICO",),
+    "energy": ("DCOILWTICO", "CL=F", "BZ=F", "brent_wti_spread"),
     "volatility": ("^VIX",),
     "positioning": (
         "COT_ES_AM",
@@ -1213,6 +1234,12 @@ DERIVED_SIGNALS: dict[str, str] = {
     # Per THOUSAND, so the figure reads 1.5 rather than 0.0015, whose speed the
     # four decimals every number reaches the Worker with would round away.
     "copper_gold_ratio": "1000 x HG=F / GC=F  # copper USD/lb per 1000 USD/oz of gold",
+    # THE BRENT-WTI GAP (owner, 2026-12-20, proposed the same day by the Opus 5.5
+    # and GPT-6.3 Astra shadow Workers): seaborne crude less US inland crude,
+    # USD a barrel, on the days both futures print. Customarily read as a
+    # seaborne supply scare when it widens and a demand scare when both legs
+    # fall together; that reading is the custom, not measured here.
+    "brent_wti_spread": "BZ=F - CL=F  # Brent less WTI front-month futures, USD/bbl",
     "real_rate": "irx - CPIAUCSL(yoy_pct)   # nominal SHORT rate minus inflation",
     # THE FED'S EXPECTED PATH (2026-11-13): what the 2-year yield prices above
     # the policy rate today, in percentage points. Customarily read as hikes
@@ -1305,6 +1332,10 @@ SIGNAL_ALIASES: dict[str, str] = {
     # The energy shock (2026-11-08), the Worker's own proposal: see the
     # DCOILWTICO row in ALLOWED_TICKERS.
     "oil": "DCOILWTICO",
+    # Same-day crude (2026-12-20): see the BZ=F and CL=F rows and DERIVED_SIGNALS.
+    "brent": "BZ=F",
+    "wti": "CL=F",
+    "brent_wti": "brent_wti_spread",
     # The market's 5-year real yield (2026-11-08): see the DFII5 row.
     "real_yield_5y": "DFII5",
     # Japan's 10-year government yield (2026-12-20): see the JGB10Y row.

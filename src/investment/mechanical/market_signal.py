@@ -1019,6 +1019,23 @@ class Decision:
         )
 
 
+def redirected_sleeves(overlay: dict[str, Any]) -> list[str]:
+    """The sleeves a JOURNALLED decision redirected, read off its payload's
+    `trend_overlay`: `Decision.below_trend`'s rule, the haven listed only when it
+    was itself fully out.
+
+    For the rows journalled before that rule: the decision of 2026-12-01 listed
+    IEF among the sleeves "below trend" while sending the whole book to it (IEF
+    under its 300-day line only, so still the destination), and every front read
+    the stored list as is (found by the GPT-6.3 Astra shadow Worker,
+    2026-12-20). One reader for the digest, the mail and the Worker's context."""
+    below = list(overlay.get("below_trend") or [])
+    haven = (overlay.get("sleeves") or {}).get(TREND_HAVEN) or {}
+    if TREND_HAVEN in below and float(haven.get("share", 1.0)) < 1.0:
+        below.remove(TREND_HAVEN)
+    return below
+
+
 @dataclasses.dataclass(frozen=True)
 class MarketSignalRun:
     """A backtest/replay of the stack over a window.

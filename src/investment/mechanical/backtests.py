@@ -250,6 +250,7 @@ async def _materialize_real_rates(db: InvestmentDB, default_lookback_days: int) 
     written[EQUITY_TREND_TICKER] = await _materialize_equity_trend(db, default_lookback_days)
     written[GOLD_10Y_DEV_TICKER] = await _materialize_gold_10y_dev(db, default_lookback_days)
     written.update(await _materialize_metal_ratios(db, default_lookback_days))
+    written[BRENT_WTI_SPREAD] = await _materialize_brent_wti_spread(db, default_lookback_days)
     written.update(await _materialize_fed_signals(db, default_lookback_days))
     return written
 
@@ -279,6 +280,22 @@ async def _materialize_metal_ratios(db: InvestmentDB, default_lookback_days: int
         await db.replace_ts_series("market_data", derived_id, rows)
         written[derived_id] = len(rows)
     return written
+
+
+BRENT_WTI_SPREAD = "brent_wti_spread"
+
+
+async def _materialize_brent_wti_spread(db: InvestmentDB, default_lookback_days: int) -> int:
+    """Brent less WTI, USD a barrel (db/seed_data.py DERIVED_SIGNALS), on the
+    days both front-month futures print: nothing forward-filled, so no day's
+    price meets another day's. Knowable the day of the closes, like its legs."""
+    spread = (await ratios.load_price(db, "BZ=F") - await ratios.load_price(db, "CL=F")).dropna()
+    if spread.empty:
+        return 0
+    deriv = derivatives.compute_derivatives(spread, BRENT_WTI_SPREAD, default_lookback_days)
+    rows = _ts_rows(BRENT_WTI_SPREAD, "MACRO", "USD", deriv)
+    await db.replace_ts_series("market_data", BRENT_WTI_SPREAD, rows)
+    return len(rows)
 
 
 # A reverse repo print older than this is not carried to a Wednesday: the

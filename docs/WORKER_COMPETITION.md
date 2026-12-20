@@ -46,8 +46,8 @@ production"), `google/gemini-4-neon` before it (owner decision 2026-11-29).
 | | confirmed useful | refuted | pending | unmeasurable | already decided |
 |---|---|---|---|---|---|
 | Gemini 4 Neon | 2 | 2 | 4 | 0 | 0 |
-| Opus 5.5 | 2 | 0 | 5 | 1 | 0 |
-| GPT-6.3 Astra | 1 | 0 | 1 | 0 | 0 |
+| Opus 5.5 | 2 | 1 | 6 | 1 | 0 |
+| GPT-6.3 Astra | 2 | 0 | 2 | 0 | 0 |
 
 Opus's process idea of 2026-12-06 (flip prices on the coming order) was applied
 by the owner on 2026-12-13 and counts as confirmed useful.
@@ -84,10 +84,12 @@ next stop of the agent.
   **pending**, 5/6 at birth. The broader version of its own claim of
   2026-11-22, which the engine could not judge on 3 moments.
 - *data*: Brent (DCOILBRENTEU) beside WTI, the spread telling a seaborne supply
-  scare from a demand scare → awaiting the owner.
+  scare from a demand scare → applied by the owner as same-day futures with
+  Astra's version (BZ=F, CL=F, `brent_wti_spread`) → **pending** its use.
 - *process*: do trend crosses on the year-end close reverse more often than on
-  other month-ends? → awaiting the owner. Not the refused clearance bands: a
-  calendar question.
+  other month-ends? → **refuted**, measured the same day on a pre-registered
+  protocol: 25.6% of 43 against 24.9% of 373, +0.6 point [90%: -11.1, +13.7]
+  (docs/V1_STRATEGY.md). A sound question with a null answer.
 - Its own book: SHY 40 · IEF 25 · TIP 15 · cash 20, on the high real yield.
 
 **GPT-6.3 Astra (shadow)**
@@ -101,11 +103,13 @@ next stop of the agent.
   their shorts → equities lag → **pending**, 7/19 at birth against a null of
   0.52: leaning refuted.
 - *data*: Brent and WTI futures (BZ=F, CL=F, same day) beside the WTI spot,
-  which FRED posts about five days late → awaiting the owner. Brent is the
-  idea Opus had, found independently.
+  which FRED posts about five days late → applied by the owner → **pending**
+  its use. Brent is the idea Opus had, found independently.
 - *process*: the decision line lists IEF "below trend" while sending the whole
-  book to it (IEF is under its 300-day line only, so still eligible) → awaiting
-  the owner. A real display ambiguity.
+  book to it (IEF is under its 300-day line only, so still eligible) →
+  **confirmed useful**. The rule had been fixed, but the 2026-12-01 decision was
+  journalled before it and every front read its stored list; they now read it
+  through one function (`market_signal.redirected_sleeves`).
 - Its three forecasts are near copies of Gemini's (SPY 8 weeks, WTI under $85,
   DGS2 over 4.65%), and it set no book of its own.
 

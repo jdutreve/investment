@@ -10,7 +10,10 @@ import pandas as pd
 
 from investment.db.sqlite import InvestmentDB
 from investment.mechanical import metals as M
-from investment.mechanical.backtests import _materialize_metal_ratios
+from investment.mechanical.backtests import (
+    _materialize_brent_wti_spread,
+    _materialize_metal_ratios,
+)
 from investment.telegram.digest import _metals_block, _metals_standing
 
 
@@ -74,6 +77,24 @@ async def test_the_comparators_are_read_on_the_days_both_metals_print(tmp_path: 
         ("copper_gold_ratio", "2026-11-06", 1.5),
         ("gold_silver_ratio", "2026-11-06", 80.0),
     ]
+
+
+async def test_the_brent_wti_spread_is_read_on_the_days_both_futures_print(
+    tmp_path: Path,
+) -> None:
+    """Brent less WTI, USD a barrel (2026-12-20); a day only one printed makes
+    no spread."""
+    db = InvestmentDB(tmp_path / "energy.db")
+    try:
+        await _price(db, "BZ=F", "2026-12-17", 86.0)
+        await _price(db, "BZ=F", "2026-12-18", 87.8)
+        await _price(db, "CL=F", "2026-12-18", 80.7)
+        written = await _materialize_brent_wti_spread(db, 30)
+        rows = await db.query("SELECT ts, level FROM market_data WHERE ticker = 'brent_wti_spread'")
+    finally:
+        await db.close()
+    assert written == 1
+    assert [(r["ts"], round(r["level"], 2)) for r in rows] == [("2026-12-18", 7.1)]
 
 
 async def test_the_metals_read_only_what_was_knowable(tmp_path: Path) -> None:
