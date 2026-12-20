@@ -1,0 +1,350 @@
+{
+  "window": [
+    "1953-01",
+    "2026-11"
+  ],
+  "months": 887,
+  "gave_84m_mean": {
+    "false_signals": {
+      "weak_share": 0.356,
+      "weak_spells": 10,
+      "false_signals": 4,
+      "false_spells": [
+        "2013-01..2013-02",
+        "2013-08..2013-08",
+        "2022-01..2023-04",
+        "2023-08..2023-10"
+      ],
+      "recessions": 11,
+      "recessions_seen": 7
+    },
+    "coincident": {
+      "recession": {
+        "gap": 0.195,
+        "ci90": [
+          0.08,
+          0.325
+        ],
+        "halves": [
+          0.242,
+          0.164
+        ]
+      },
+      "indpro": {
+        "gap": 2.608,
+        "ci90": [
+          0.899,
+          4.328
+        ],
+        "halves": [
+          3.942,
+          1.125
+        ]
+      },
+      "unrate": {
+        "gap": 0.528,
+        "ci90": [
+          0.087,
+          0.989
+        ],
+        "halves": [
+          0.81,
+          0.278
+        ]
+      },
+      "vs_control": {
+        "gap": -0.041,
+        "ci90": [
+          -0.218,
+          0.133
+        ],
+        "halves": [
+          -0.184,
+          0.073
+        ]
+      }
+    }
+  },
+  "84m_median": {
+    "false_signals": {
+      "weak_share": 0.327,
+      "weak_spells": 9,
+      "false_signals": 2,
+      "false_spells": [
+        "2022-02..2022-11",
+        "2023-09..2023-10"
+      ],
+      "recessions": 11,
+      "recessions_seen": 7
+    },
+    "coincident": {
+      "recession": {
+        "gap": 0.2,
+        "ci90": [
+          0.085,
+          0.344
+        ],
+        "halves": [
+          0.242,
+          0.157
+        ]
+      },
+      "indpro": {
+        "gap": 2.378,
+        "ci90": [
+          0.633,
+          4.121
+        ],
+        "halves": [
+          3.803,
+          0.954
+        ]
+      },
+      "unrate": {
+        "gap": 0.58,
+        "ci90": [
+          0.143,
+          1.064
+        ],
+        "halves": [
+          0.787,
+          0.371
+        ]
+      }
+    }
+  },
+  "72m_mean": {
+    "false_signals": {
+      "weak_share": 0.353,
+      "weak_spells": 10,
+      "false_signals": 4,
+      "false_spells": [
+        "2012-07..2012-09",
+        "2021-10..2021-10",
+        "2022-01..2023-04",
+        "2023-08..2023-10"
+      ],
+      "recessions": 11,
+      "recessions_seen": 7
+    },
+    "coincident": {
+      "recession": {
+        "gap": 0.198,
+        "ci90": [
+          0.081,
+          0.332
+        ],
+        "halves": [
+          0.247,
+          0.165
+        ]
+      },
+      "indpro": {
+        "gap": 2.607,
+        "ci90": [
+          0.907,
+          4.279
+        ],
+        "halves": [
+          3.917,
+          1.144
+        ]
+      },
+      "unrate": {
+        "gap": 0.54,
+        "ci90": [
+          0.08,
+          1.002
+        ],
+        "halves": [
+          0.803,
+          0.309
+        ]
+      }
+    }
+  },
+  "60m_mean": {
+    "false_signals": {
+      "weak_share": 0.359,
+      "weak_spells": 15,
+      "false_signals": 8,
+      "false_spells": [
+        "1962-06..1962-06",
+        "1962-10..1962-10",
+        "1966-10..1966-10",
+        "2000-02..2000-03",
+        "2018-10..2018-10",
+        "2021-10..2021-10",
+        "2022-01..2023-05",
+        "2023-07..2023-11"
+      ],
+      "recessions": 11,
+      "recessions_seen": 7
+    },
+    "coincident": {
+      "recession": {
+        "gap": 0.179,
+        "ci90": [
+          0.075,
+          0.299
+        ],
+        "halves": [
+          0.239,
+          0.134
+        ]
+      },
+      "indpro": {
+        "gap": 2.203,
+        "ci90": [
+          0.676,
+          3.711
+        ],
+        "halves": [
+          3.575,
+          0.681
+        ]
+      },
+      "unrate": {
+        "gap": 0.465,
+        "ci90": [
+          0.066,
+          0.866
+        ],
+        "halves": [
+          0.717,
+          0.242
+        ]
+      }
+    }
+  },
+  "C1_spx_alone": {
+    "false_signals": {
+      "weak_share": 0.114,
+      "weak_spells": 12,
+      "false_signals": 6,
+      "false_spells": [
+        "1977-09..1978-04",
+        "1978-07..1978-07",
+        "1978-11..1978-12",
+        "2004-03..2004-10",
+        "2005-04..2005-04",
+        "2011-08..2011-10"
+      ],
+      "recessions": 11,
+      "recessions_seen": 3
+    },
+    "coincident": {
+      "recession": {
+        "gap": 0.236,
+        "ci90": [
+          0.026,
+          0.486
+        ],
+        "halves": [
+          0.425,
+          0.091
+        ]
+      },
+      "indpro": {
+        "gap": 4.096,
+        "ci90": [
+          0.94,
+          7.151
+        ],
+        "halves": [
+          5.704,
+          2.536
+        ]
+      },
+      "unrate": {
+        "gap": 1.089,
+        "ci90": [
+          0.319,
+          1.843
+        ],
+        "halves": [
+          1.075,
+          1.114
+        ]
+      }
+    }
+  },
+  "C2_oil_alone": {
+    "false_signals": {
+      "weak_share": 0.734,
+      "weak_spells": 22,
+      "false_signals": 11,
+      "false_spells": [
+        "1985-02..1985-05",
+        "1985-10..1985-11",
+        "1992-04..1993-05",
+        "1994-07..1994-07",
+        "1995-04..1995-05",
+        "1996-03..1997-03",
+        "1997-05..1997-05",
+        "1997-08..1997-08",
+        "1997-10..1997-11",
+        "2018-04..2018-10",
+        "2026-02..2026-11"
+      ],
+      "recessions": 11,
+      "recessions_seen": 11
+    },
+    "coincident": {
+      "recession": {
+        "gap": 0.133,
+        "ci90": [
+          0.072,
+          0.197
+        ],
+        "halves": [
+          0.223,
+          0.043
+        ]
+      },
+      "indpro": {
+        "gap": 0.225,
+        "ci90": [
+          -1.636,
+          2.084
+        ],
+        "halves": [
+          2.009,
+          -0.806
+        ]
+      },
+      "unrate": {
+        "gap": 0.205,
+        "ci90": [
+          -0.355,
+          0.647
+        ],
+        "halves": [
+          0.673,
+          -0.192
+        ]
+      }
+    }
+  },
+  "allocation": {
+    "gave_growth_axis": {
+      "cagr_pct": 11.06,
+      "max_dd_pct": -26.0,
+      "worst_12m_pct": -17.1,
+      "share_in_equity": 0.643
+    },
+    "buy_and_hold": {
+      "cagr_pct": 11.11,
+      "max_dd_pct": -48.9,
+      "worst_12m_pct": -40.8,
+      "share_in_equity": 1.0
+    },
+    "spx_above_10m_mean": {
+      "cagr_pct": 11.99,
+      "max_dd_pct": -18.9,
+      "worst_12m_pct": -12.8,
+      "share_in_equity": 0.714
+    }
+  },
+  "today": "STRONG"
+}

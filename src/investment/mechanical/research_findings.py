@@ -1079,8 +1079,8 @@ FINDINGS: tuple[Finding, ...] = (
             "goes with WEAKER output now (-2.3pp [-4.6, -0.7]), since oil falls in recessions."
         ),
         consequence=(
-            "The ratio mostly reads the oil price, which falls when growth weakens. Do not "
-            "read SPY/WTI against its 7-year median as a growth signal."
+            "On 1999-2026 the ratio says nothing of output or unemployment. Over 1953-2026 it "
+            "does go with recessions (see the 70-year finding), no better than the S&P alone."
         ),
         record="docs/research/2026-12-20-spy-oil-growth/README.md",
     ),
@@ -1105,6 +1105,29 @@ FINDINGS: tuple[Finding, ...] = (
             "above 5% of GDP it is a hypothesis, not a measurement."
         ),
         record="docs/research/2026-12-20-oil-bill-share/README.md",
+    ),
+    Finding(
+        measured_on=date(2026, 12, 20),
+        about="indicators",
+        question=(
+            "Over 1953-2026, does S&P 500 / oil below its 7-year mean (Charles Gave's growth "
+            "axis) SEE recessions, with almost no false signal, better than the S&P alone?"
+        ),
+        answer="coincident yes; not better than S&P",
+        evidence=(
+            "887 months, 11 NBER recessions. WEAK minus STRONG: months in recession +19.5pp "
+            "[90%: +8.0, +32.5], industrial production y/y -2.6pp [-4.3, -0.9], both halves. "
+            "Against the S&P alone -0.04 [-0.22, +0.13]. 4 false spells in 10 (2013, 2022-23); "
+            "7 of 11 recessions seen (missed 1953, 1957, 1960, 2020). As an equity exclusion "
+            "rule: 11.1% a year, max drawdown -26% against -49% held; a 10-month trend rule "
+            "12.0%, -19%."
+        ),
+        consequence=(
+            'It describes the cycle at the time, as Gave says ("we predict nothing"); it '
+            "neither foretells growth nor beats the S&P's own trend. Read it as a coincident "
+            "label, never as a lead or as an allocation rule beside the trend overlay."
+        ),
+        record="docs/research/2026-12-20-gave-growth-axis-long/README.md",
     ),
 )
 
