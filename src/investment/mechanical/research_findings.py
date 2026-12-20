@@ -1151,6 +1151,29 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="docs/research/2026-12-20-gave-money-axis-long/README.md",
     ),
+    Finding(
+        measured_on=date(2026, 12, 20),
+        about="indicators",
+        question=(
+            "Which reading, dated when it was knowable, sees a US recession first with few "
+            "false alarms: the Sahm rule, jobless claims, the Baa credit spread, or the S&P "
+            "against its 7-year median?"
+        ),
+        answer="none qualifies; Sahm closest",
+        evidence=(
+            "1960-2026, 9 recessions, median months after the start: Sahm 3 (false 2 of 14, "
+            "missed the two-month 2020 recession by one month); claims -2.5 (false 6 of 16); "
+            "credit 0 (false 7 of 22); S&P below its 7-year median missed 5 of 9. The NBER "
+            "announced 3-11 months after the start (median 6). Curve inverted before 7 of 9, "
+            "4 of 13 spells false."
+        ),
+        consequence=(
+            "A recession is seen from unemployment about 3 months in, not from equity or oil "
+            "prices; claims and credit react earlier but cry wolf a third of the time. Do not "
+            "read the S&P against a multi-year average as a recession signal."
+        ),
+        record="docs/research/2026-12-20-recession-detectors/README.md",
+    ),
 )
 
 _HEADINGS = {
