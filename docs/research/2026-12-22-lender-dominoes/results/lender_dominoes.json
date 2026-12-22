@@ -1,0 +1,671 @@
+{
+ "links": {
+  "primary": {
+   "L->B": {
+    "window": [
+     "2007-01-26",
+     "2026-12-22"
+    ],
+    "events": [
+     {
+      "fall": "2007-06-26",
+      "fate": "followed",
+      "lag_days": 129,
+      "worst_ahead": -0.4606
+     },
+     {
+      "fall": "2010-06-07",
+      "fate": "followed",
+      "lag_days": 25,
+      "worst_ahead": -0.0764
+     },
+     {
+      "fall": "2011-08-04",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": -0.2067
+     },
+     {
+      "fall": "2014-10-10",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": -0.0228
+     },
+     {
+      "fall": "2015-09-29",
+      "fate": "followed",
+      "lag_days": 108,
+      "worst_ahead": -0.191
+     },
+     {
+      "fall": "2018-12-17",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": -0.0834
+     },
+     {
+      "fall": "2020-03-09",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": -0.2524
+     },
+     {
+      "fall": "2022-03-07",
+      "fate": "followed",
+      "lag_days": 50,
+      "worst_ahead": -0.1661
+     },
+     {
+      "fall": "2025-03-10",
+      "fate": "followed",
+      "lag_days": 24,
+      "worst_ahead": -0.1126
+     }
+    ],
+    "decided": 6,
+    "followed": 5,
+    "hit_rate": 0.833,
+    "base_rate": 0.609,
+    "p": 0.2468,
+    "median_lag_days": 50.0,
+    "median_worst_ahead_after_fall": -0.1661,
+    "median_worst_ahead_any_day": -0.1328,
+    "verdict": "NOT ESTABLISHED"
+   },
+   "B->C": {
+    "window": [
+     "2007-01-26",
+     "2026-12-18"
+    ],
+    "events": [
+     {
+      "fall": "2007-11-02",
+      "fate": "followed",
+      "lag_days": 33,
+      "worst_ahead": -0.3521
+     },
+     {
+      "fall": "2010-07-02",
+      "fate": "followed",
+      "lag_days": 104,
+      "worst_ahead": 0.0
+     },
+     {
+      "fall": "2011-08-02",
+      "fate": "followed",
+      "lag_days": 66,
+      "worst_ahead": -0.0952
+     },
+     {
+      "fall": "2016-01-15",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": -0.0298
+     },
+     {
+      "fall": "2018-10-24",
+      "fate": "followed",
+      "lag_days": 87,
+      "worst_ahead": -0.057
+     },
+     {
+      "fall": "2020-03-05",
+      "fate": "followed",
+      "lag_days": 28,
+      "worst_ahead": -0.2022
+     },
+     {
+      "fall": "2022-04-26",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": -0.1048
+     },
+     {
+      "fall": "2025-04-03",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": -0.0272
+     },
+     {
+      "fall": "2026-12-14",
+      "fate": "open",
+      "lag_days": null,
+      "worst_ahead": null
+     }
+    ],
+    "decided": 7,
+    "followed": 5,
+    "hit_rate": 0.714,
+    "base_rate": 0.375,
+    "p": 0.0739,
+    "median_lag_days": 66.0,
+    "median_worst_ahead_after_fall": -0.0761,
+    "median_worst_ahead_any_day": -0.0537,
+    "verdict": "NOT ESTABLISHED"
+   },
+   "C->E": {
+    "window": [
+     "1993-04-02",
+     "2026-12-18"
+    ],
+    "events": [
+     {
+      "fall": "1998-10-10",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2000-05-25",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2002-10-01",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2007-12-05",
+      "fate": "followed",
+      "lag_days": 148,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2010-10-14",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2011-10-07",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2015-07-10",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2019-01-19",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2020-04-02",
+      "fate": "followed",
+      "lag_days": 29,
+      "worst_ahead": null
+     }
+    ],
+    "decided": 7,
+    "followed": 2,
+    "hit_rate": 0.286,
+    "base_rate": 0.157,
+    "p": 0.3017,
+    "median_lag_days": 88.5,
+    "median_worst_ahead_after_fall": null,
+    "median_worst_ahead_any_day": null,
+    "verdict": "NOT ESTABLISHED"
+   }
+  },
+  "secondary": {
+   "L->C": {
+    "window": [
+     "2005-12-12",
+     "2026-12-18"
+    ],
+    "events": [
+     {
+      "fall": "2007-06-26",
+      "fate": "followed",
+      "lag_days": 162,
+      "worst_ahead": -0.0891
+     },
+     {
+      "fall": "2010-06-07",
+      "fate": "followed",
+      "lag_days": 129,
+      "worst_ahead": 0.0
+     },
+     {
+      "fall": "2011-08-04",
+      "fate": "followed",
+      "lag_days": 64,
+      "worst_ahead": -0.0679
+     },
+     {
+      "fall": "2014-10-10",
+      "fate": "followed",
+      "lag_days": 273,
+      "worst_ahead": -0.0911
+     },
+     {
+      "fall": "2015-09-29",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": -0.0867
+     },
+     {
+      "fall": "2018-12-17",
+      "fate": "followed",
+      "lag_days": 33,
+      "worst_ahead": -0.0362
+     },
+     {
+      "fall": "2020-03-09",
+      "fate": "followed",
+      "lag_days": 24,
+      "worst_ahead": -0.1568
+     },
+     {
+      "fall": "2022-03-07",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": -0.1307
+     },
+     {
+      "fall": "2025-03-10",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": -0.043
+     }
+    ],
+    "decided": 8,
+    "followed": 6,
+    "hit_rate": 0.75,
+    "base_rate": 0.352,
+    "p": 0.026,
+    "median_lag_days": 96.5,
+    "median_worst_ahead_after_fall": -0.0867,
+    "median_worst_ahead_any_day": -0.0537,
+    "verdict": "USABLE"
+   },
+   "L->E": {
+    "window": [
+     "2005-12-12",
+     "2026-12-22"
+    ],
+    "events": [
+     {
+      "fall": "2007-06-26",
+      "fate": "followed",
+      "lag_days": 310,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2010-06-07",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2011-08-04",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2014-10-10",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2015-09-29",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2018-12-17",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2020-03-09",
+      "fate": "followed",
+      "lag_days": 53,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2022-03-07",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2025-03-10",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": null
+     }
+    ],
+    "decided": 7,
+    "followed": 2,
+    "hit_rate": 0.286,
+    "base_rate": 0.199,
+    "p": 0.4214,
+    "median_lag_days": 181.5,
+    "median_worst_ahead_after_fall": null,
+    "median_worst_ahead_any_day": null,
+    "verdict": "NOT ESTABLISHED"
+   },
+   "B->E": {
+    "window": [
+     "2007-01-26",
+     "2026-12-22"
+    ],
+    "events": [
+     {
+      "fall": "2007-11-02",
+      "fate": "followed",
+      "lag_days": 181,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2010-07-02",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2011-08-02",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2016-01-15",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2018-10-24",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2020-03-05",
+      "fate": "followed",
+      "lag_days": 57,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2022-04-26",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2025-04-03",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2026-12-14",
+      "fate": "open",
+      "lag_days": null,
+      "worst_ahead": null
+     }
+    ],
+    "decided": 6,
+    "followed": 2,
+    "hit_rate": 0.333,
+    "base_rate": 0.215,
+    "p": 0.382,
+    "median_lag_days": 119.0,
+    "median_worst_ahead_after_fall": null,
+    "median_worst_ahead_any_day": null,
+    "verdict": "NOT ESTABLISHED"
+   },
+   "XLF->C": {
+    "window": [
+     "2000-03-01",
+     "2026-12-18"
+    ],
+    "events": [
+     {
+      "fall": "2000-03-01",
+      "fate": "followed",
+      "lag_days": 85,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2001-03-22",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2002-07-18",
+      "fate": "followed",
+      "lag_days": 75,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2007-11-07",
+      "fate": "followed",
+      "lag_days": 28,
+      "worst_ahead": -0.3543
+     },
+     {
+      "fall": "2010-07-02",
+      "fate": "followed",
+      "lag_days": 104,
+      "worst_ahead": 0.0
+     },
+     {
+      "fall": "2011-08-04",
+      "fate": "followed",
+      "lag_days": 64,
+      "worst_ahead": -0.0679
+     },
+     {
+      "fall": "2016-02-08",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": -0.0119
+     },
+     {
+      "fall": "2018-12-17",
+      "fate": "followed",
+      "lag_days": 33,
+      "worst_ahead": -0.0362
+     },
+     {
+      "fall": "2020-03-09",
+      "fate": "followed",
+      "lag_days": 24,
+      "worst_ahead": -0.1568
+     },
+     {
+      "fall": "2022-05-12",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": -0.0729
+     }
+    ],
+    "decided": 8,
+    "followed": 7,
+    "hit_rate": 0.875,
+    "base_rate": 0.319,
+    "p": 0.0019,
+    "median_lag_days": 64.0,
+    "median_worst_ahead_after_fall": -0.0679,
+    "median_worst_ahead_any_day": -0.0537,
+    "verdict": "USABLE"
+   },
+   "XLF->E": {
+    "window": [
+     "2000-03-01",
+     "2026-12-22"
+    ],
+    "events": [
+     {
+      "fall": "2000-03-01",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2001-03-22",
+      "fate": "followed",
+      "lag_days": 101,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2002-07-18",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2007-11-07",
+      "fate": "followed",
+      "lag_days": 176,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2010-07-02",
+      "fate": "already",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2011-08-04",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2016-02-08",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2018-12-17",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2020-03-09",
+      "fate": "followed",
+      "lag_days": 53,
+      "worst_ahead": null
+     },
+     {
+      "fall": "2022-05-12",
+      "fate": "not followed",
+      "lag_days": null,
+      "worst_ahead": null
+     }
+    ],
+    "decided": 8,
+    "followed": 3,
+    "hit_rate": 0.375,
+    "base_rate": 0.211,
+    "p": 0.2281,
+    "median_lag_days": 101.0,
+    "median_worst_ahead_after_fall": null,
+    "median_worst_ahead_any_day": null,
+    "verdict": "NOT ESTABLISHED"
+   }
+  }
+ },
+ "state": {
+  "L": {
+   "last_day": "2026-12-22",
+   "fallen": true,
+   "falls": [
+    "2007-06-26",
+    "2010-06-07",
+    "2011-08-04",
+    "2014-10-10",
+    "2015-09-29",
+    "2018-12-17",
+    "2020-03-09",
+    "2022-03-07",
+    "2025-03-10"
+   ],
+   "below_252d_high": -0.2367
+  },
+  "B": {
+   "last_day": "2026-12-22",
+   "fallen": true,
+   "falls": [
+    "2007-11-02",
+    "2010-07-02",
+    "2011-08-02",
+    "2016-01-15",
+    "2018-10-24",
+    "2020-03-05",
+    "2022-04-26",
+    "2025-04-03",
+    "2026-12-14"
+   ],
+   "below_252d_high": -0.211
+  },
+  "XLF": {
+   "last_day": "2026-12-22",
+   "fallen": false,
+   "falls": [
+    "2000-03-01",
+    "2001-03-22",
+    "2002-07-18",
+    "2007-11-07",
+    "2010-07-02",
+    "2011-08-04",
+    "2016-02-08",
+    "2018-12-17",
+    "2020-03-09",
+    "2022-05-12"
+   ]
+  },
+  "C": {
+   "last_day": "2026-12-18",
+   "fallen": false,
+   "falls": [
+    "1998-10-10",
+    "2000-05-25",
+    "2002-10-01",
+    "2007-12-05",
+    "2010-10-14",
+    "2011-10-07",
+    "2015-07-10",
+    "2019-01-19",
+    "2020-04-02"
+   ]
+  },
+  "E": {
+   "last_day": "2026-12-22",
+   "fallen": false,
+   "falls": [
+    "1960-01-01",
+    "1960-09-01",
+    "1969-11-01",
+    "1974-04-01",
+    "1976-12-01",
+    "1980-05-01",
+    "1981-12-01",
+    "1990-12-01",
+    "2001-07-01",
+    "2008-05-01",
+    "2020-05-01",
+    "2024-08-01"
+   ]
+  }
+ }
+}

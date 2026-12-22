@@ -1174,6 +1174,29 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="docs/research/2026-12-20-recession-detectors/README.md",
     ),
+    Finding(
+        measured_on=date(2026, 12, 22),
+        about="indicators",
+        question=(
+            "When the non-bank lenders (BDCs and private-credit managers) or the banks fall "
+            "(20% under their 1-year high and under both trend lines), does the next domino "
+            "follow within a year: banks, then the Baa credit spread, then the Sahm rule?"
+        ),
+        answer="no link established; it stops early",
+        evidence=(
+            "2006-2026: lenders -> banks 5/6 (base rate 0.61, p 0.25); banks -> credit 5/7 "
+            "(base 0.38, p 0.074, median 66 days); credit -> Sahm 2/7 (2008, 2020). XLF -> "
+            "credit 7/8 from 2000 (p 0.002, a secondary link). HYG's median further fall after "
+            "a bank fall -7.6% against -5.4% on any day; worse than -20% only in 2008 and 2020."
+        ),
+        consequence=(
+            "A fall of lenders and banks is a risk-off that the credit spread joins within "
+            "weeks, not a forecast of a 2008: the economy followed in 2 of 7. Do not read a "
+            "lender or bank fall as a systemic crash under way; the stack's credit spread "
+            "already reads the systemic leg."
+        ),
+        record="docs/research/2026-12-22-lender-dominoes/README.md",
+    ),
 )
 
 _HEADINGS = {
