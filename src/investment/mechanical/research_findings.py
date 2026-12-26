@@ -1197,6 +1197,28 @@ FINDINGS: tuple[Finding, ...] = (
         ),
         record="docs/research/2026-12-22-lender-dominoes/README.md",
     ),
+    Finding(
+        measured_on=date(2026, 12, 26),
+        about="rule",
+        question=(
+            "Should 10 points of the tight-flat book's gold (SPY 60 / GLD 40) go to "
+            "commodities, crude oil or energy equities, always or only during an oil shock?"
+        ),
+        answer="no — not distinguishable, all behind",
+        evidence=(
+            "Sortino against the stack: DJP -0.040 [90%: -0.079, -0.001] and -0.39pp a year "
+            "(1993-2026); USO -0.071 [-0.174, +0.021]; XLE -0.019 [-0.084, +0.048]; DJP only "
+            "in an oil shock -0.003, on 9 decisions. Monthly correlation with SPY 2006-2026: "
+            "GLD 0.09, DJP 0.43, USO 0.33, XLE 0.61; in SPY's worst tenth of months GLD "
+            "+1.8%, DJP -4.6%, USO -9.9%."
+        ),
+        consequence=(
+            "Commodities and oil diversify the S&P less than gold does and fall with it. Do "
+            "not propose them in gold's place, nor on a geopolitical oil shock, without new "
+            "data. The history holds no 1973 or 1979, so it cannot price that insurance."
+        ),
+        record="docs/research/2026-12-26-commodity-sleeve/README.md",
+    ),
 )
 
 _HEADINGS = {
